@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap">
 <style>
-/* ── Dashboard Analytics · ÍNDIGO v3.0 ── */
+/* ── Dashboard Analytics · ÍNDIGO v4.0 ── */
 :root {
   --bg:#03080f;--bg2:#06101e;--bg3:#091628;--bg4:#0e1e36;
   --fg:#e6edf8;--fg2:#7b90b8;--fg3:#3d5278;
@@ -504,6 +504,16 @@ select:focus,input:focus{border-color:rgba(129,140,248,.6);box-shadow:0 0 0 3px 
 .jornada-wrap{display:none}
 .jornada-wrap.open{display:block}
 .jornada-wrap.section-entering{display:block}
+/* Capa guiada al cliente: estado del día antes del detalle estadístico. */
+.jornada-hero{display:flex;align-items:flex-end;justify-content:space-between;gap:18px;padding:20px 22px;margin:0 0 18px;border:1px solid rgba(var(--la),.30);border-radius:16px;background:linear-gradient(135deg,rgba(var(--la),.13),rgba(6,14,28,.35));box-shadow:inset 0 0 34px rgba(var(--la),.05)}
+.jornada-kicker{font:700 9px var(--mono);letter-spacing:.18em;color:rgb(var(--la));text-transform:uppercase;margin-bottom:7px}
+.jornada-title{font:800 30px/1 var(--cond);letter-spacing:.04em;text-transform:uppercase;color:var(--fg)}
+.jornada-sub{margin-top:7px;font-size:11px;color:var(--fg2);max-width:560px;line-height:1.5}
+.jornada-facts{display:flex;gap:7px;flex-wrap:wrap;justify-content:flex-end}
+.jornada-fact{min-width:72px;padding:7px 10px;border-radius:8px;border:1px solid var(--border);background:rgba(0,0,0,.16);text-align:center}
+.jornada-fact b{display:block;font:800 16px/1 var(--mono);color:var(--fg)}
+.jornada-fact span{display:block;margin-top:4px;font:700 8px var(--mono);letter-spacing:.08em;color:var(--fg3);text-transform:uppercase}
+@media(max-width:600px){.jornada-hero{padding:16px;align-items:flex-start;flex-direction:column}.jornada-title{font-size:26px}.jornada-facts{justify-content:flex-start}.jornada-fact{min-width:66px}}
 /* Date rail */
 .date-nav{display:flex;align-items:center;gap:6px;overflow-x:auto;padding:4px 0 6px;scrollbar-width:none;-ms-overflow-style:none;flex-shrink:1;min-width:0}
 .date-nav::-webkit-scrollbar{display:none}
@@ -544,7 +554,7 @@ select:focus,input:focus{border-color:rgba(129,140,248,.6);box-shadow:0 0 0 3px 
 
 /* Resultado probable */
 .mc-score-row{display:flex;align-items:center;gap:8px;padding:7px 10px;background:rgba(129,140,248,.05);border:1px solid rgba(129,140,248,.14);border-radius:8px;margin-bottom:9px}
-.mc-score-lbl{font-size:8px;font-weight:700;text-transform:uppercase;letter-spacing:1.2px;color:var(--fg3);font-family:var(--mono);flex-shrink:0}
+.mc-score-lbl{font-size:8px;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:var(--fg3);font-family:var(--mono);flex-shrink:0;white-space:nowrap}
 .mc-score-val{font-family:var(--mono);font-size:18px;font-weight:800;line-height:1;letter-spacing:.05em;font-variant-numeric:tabular-nums;flex-shrink:0}
 .mc-score-res{font-size:10px;font-weight:600;color:var(--fg3);flex:1;font-family:var(--cond);text-transform:uppercase;letter-spacing:.5px}
 .mc-score-pct{font-family:var(--mono);font-size:10px;font-weight:700;color:var(--fg3);flex-shrink:0;background:var(--bg3);border-radius:4px;padding:2px 6px}
@@ -552,7 +562,25 @@ select:focus,input:focus{border-color:rgba(129,140,248,.6);box-shadow:0 0 0 3px 
 [data-theme="light"] .mc-score-pct{background:rgba(67,56,202,.07)}
 .mc-footer{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
 .mc-markets{display:flex;gap:5px;flex-wrap:wrap}
+/* ── Acordeón ICK config ── */
+#ickConfigPanel summary::-webkit-details-marker{display:none}
+#ickConfigPanel[open] summary span:first-child{transform:rotate(90deg)}
+/* ── Botones resultado en card de jornada ── */
+.mc-result-row{display:flex;align-items:center;margin-top:10px;padding-top:8px;border-top:1px solid var(--border);gap:5px}
+.mc-res-btn{background:var(--bg3);border:1px solid var(--border2);border-radius:6px;color:var(--fg3);font-size:11px;padding:4px 10px;cursor:pointer;font-family:var(--sans);transition:all .15s;line-height:1}
+.mc-res-btn:hover{border-color:var(--accent);color:var(--fg)}
+.mc-res-w.active{background:rgba(52,211,153,.15);border-color:var(--green);color:var(--green)}
+.mc-res-l.active{background:rgba(239,68,68,.12);border-color:var(--red);color:var(--red)}
+.mc-res-p.active{background:rgba(251,191,36,.12);border-color:var(--yellow);color:var(--yellow)}
+.mc-zona{margin-top:8px;padding:6px 10px;border-radius:8px;border:1px solid rgba(129,140,248,.12);background:rgba(129,140,248,.04)}
+.mc-zona-lbl{display:block;font-size:8px;font-weight:700;text-transform:uppercase;letter-spacing:1.4px;color:var(--fg3);font-family:var(--mono);margin-bottom:5px}
+.mc-zona-valor{border-color:rgba(52,211,153,.18);background:rgba(52,211,153,.04)}
+.mc-zona-valor .mc-zona-lbl{color:var(--green);opacity:.7}
+.mc-zona-senales .mc-zona-lbl{color:var(--fg3)}
+[data-theme="light"] .mc-zona{background:rgba(67,56,202,.03);border-color:rgba(67,56,202,.12)}
+[data-theme="light"] .mc-zona-valor{background:rgba(16,185,129,.04);border-color:rgba(16,185,129,.18)}
 .mc-mkt{font-size:12px;padding:4px 10px;border-radius:20px;font-weight:600;border:1px solid;font-family:var(--mono)}
+@media(max-width:420px){.mc-mkt{font-size:13px;padding:5px 11px}}
 .mc-mkt.good{background:rgba(52,211,153,.08);border-color:rgba(52,211,153,.2);color:var(--green)}
 .mc-mkt.warn{background:rgba(251,191,36,.08);border-color:rgba(251,191,36,.2);color:var(--yellow)}
 .mc-mkt.bad{background:rgba(248,113,113,.06);border-color:rgba(248,113,113,.15);color:var(--red)}
@@ -734,7 +762,7 @@ select:focus,input:focus{border-color:rgba(129,140,248,.6);box-shadow:0 0 0 3px 
     <button onclick="checkAccess()" style="background:linear-gradient(135deg,var(--accent),#ea580c);border:none;border-radius:8px;padding:11px;font-size:13px;font-weight:700;color:#fff;cursor:pointer;letter-spacing:.04em">Entrar</button>
     <div id="accessErr" style="display:none;font-size:11px;color:var(--red);text-align:center">Clave incorrecta. Inténtalo de nuevo.</div>
   </div>
-  <div style="font-size:10px;color:var(--fg3)">ÍNDIGO v3.0 · Acceso restringido</div>
+  <div style="font-size:10px;color:var(--fg3)">ÍNDIGO v4.0 · Acceso restringido</div>
 </div>
 <script>
 // ── Sistema de licencias ÍNDIGO ──
@@ -859,7 +887,7 @@ function checkAccess() {
       </svg>
     </div>
     <div class="logo-wordmark">
-      <div class="logo-name">ÍNDIGO<span class="logo-version">v3.0</span></div>
+      <div class="logo-name">ÍNDIGO<span class="logo-version" id="verBadge" onclick="_verClick()" style="cursor:default;user-select:none" title="">v4.0</span></div>
       <div class="logo-sub">Predictor de Fútbol · Tiempo Real</div>
     </div>
   </div>
@@ -880,16 +908,29 @@ function checkAccess() {
 <!-- TABS -->
 <div class="tabs" id="tabsBar">
   <div class="tabs-slider" id="tabsSlider"></div>
-  <button class="tab active" id="tabAnalisis" onclick="switchTab('analisis')">
-    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;margin-right:6px;margin-top:-2px"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></svg>Análisis
+  <button class="tab" id="tabAnalisis" onclick="switchTab('analisis')">
+    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;margin-right:6px;margin-top:-2px"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></svg>Análisis avanzado
   </button>
-  <button class="tab" id="tabJornada" onclick="switchTab('jornada')">
-    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;margin-right:6px;margin-top:-2px"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>Jornada
+  <button class="tab active" id="tabJornada" onclick="switchTab('jornada')">
+    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;margin-right:6px;margin-top:-2px"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>Jornada de hoy
   </button>
 </div>
 
 <!-- JORNADA VIEW -->
 <div class="jornada-wrap" id="jornadaWrap">
+  <section class="jornada-hero" aria-label="Resumen de la jornada">
+    <div>
+      <div class="jornada-kicker">ÍNDIGO · Selección del día</div>
+      <h1 class="jornada-title">Jornada de hoy</h1>
+      <p class="jornada-sub">Primero ve el pronóstico del modelo. Solo toma una apuesta cuando aparezca <strong style="color:var(--green)">VALOR</strong> y la cuota esté validada.</p>
+    </div>
+    <div class="jornada-facts">
+      <div class="jornada-fact"><b id="jornadaFactDate">—</b><span>Fecha</span></div>
+      <div class="jornada-fact"><b id="jornadaFactGames">—</b><span>Partidos</span></div>
+      <div class="jornada-fact"><b id="jornadaFactAuto">—</b><span>Auto-picks</span></div>
+      <div class="jornada-fact"><b id="jornadaFactData">LIVE</b><span>Datos</span></div>
+    </div>
+  </section>
   <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:16px">
     <div>
       <label style="margin-bottom:6px">Liga</label>
@@ -923,6 +964,46 @@ function checkAccess() {
         <button class="vt-btn" id="vtList" onclick="setCardView('list')" title="Vista lista">☰</button>
       </div>
     </div>
+    <!-- Sliders ICK configurables -->
+    <details id="ickConfigPanel" style="margin-top:4px">
+      <summary style="font-size:10px;font-weight:700;letter-spacing:.08em;color:var(--fg3);font-family:var(--mono);text-transform:uppercase;cursor:pointer;user-select:none;list-style:none;display:flex;align-items:center;gap:5px">
+        <span style="font-size:9px;opacity:.6">▶</span> Umbrales ICK del ranking
+      </summary>
+      <div style="margin-top:10px;padding:12px 14px;background:var(--bg2);border:1px solid var(--border);border-radius:10px;display:flex;flex-direction:column;gap:11px">
+        <div style="font-size:9px;color:var(--fg3);font-family:var(--mono);line-height:1.5">Ajusta los umbrales mínimos de ICK por tipo de mercado. Los defaults provienen del backtest (4,012 partidos). Un umbral más alto filtra más; más bajo incluye más picks.</div>
+        <div style="display:flex;flex-direction:column;gap:8px">
+          <!-- Umbral base 1X2 -->
+          <div style="display:grid;grid-template-columns:120px 1fr 36px;align-items:center;gap:10px">
+            <label style="font-size:10px;color:var(--fg2);font-weight:600;font-family:var(--mono)">1X2 / O-U / Combo</label>
+            <input type="range" id="ickSlider_base" min="4" max="9" step="0.5" style="accent-color:var(--indigo);cursor:pointer">
+            <span id="ickSliderLbl_base" style="font-size:11px;font-family:var(--mono);font-weight:800;color:var(--accent);text-align:right">6.0</span>
+          </div>
+          <!-- Umbral BTTS -->
+          <div style="display:grid;grid-template-columns:120px 1fr 36px;align-items:center;gap:10px">
+            <label style="font-size:10px;color:var(--fg2);font-weight:600;font-family:var(--mono)">BTTS</label>
+            <input type="range" id="ickSlider_btts" min="4" max="9" step="0.5" style="accent-color:var(--indigo);cursor:pointer">
+            <span id="ickSliderLbl_btts" style="font-size:11px;font-family:var(--mono);font-weight:800;color:var(--accent);text-align:right">7.0</span>
+          </div>
+          <!-- Umbral UEL -->
+          <div style="display:grid;grid-template-columns:120px 1fr 36px;align-items:center;gap:10px">
+            <label style="font-size:10px;color:var(--fg2);font-weight:600;font-family:var(--mono)">UEFA Europa L.</label>
+            <input type="range" id="ickSlider_uel" min="4" max="9" step="0.5" style="accent-color:var(--indigo);cursor:pointer">
+            <span id="ickSliderLbl_uel" style="font-size:11px;font-family:var(--mono);font-weight:800;color:var(--accent);text-align:right">7.0</span>
+          </div>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button onclick="saveIckThresholds(parseFloat(document.getElementById('ickSlider_base').value),parseFloat(document.getElementById('ickSlider_btts').value),parseFloat(document.getElementById('ickSlider_uel').value))"
+            style="background:rgba(129,140,248,.12);border:1px solid rgba(129,140,248,.35);border-radius:7px;color:var(--fg);font-size:11px;font-weight:700;padding:6px 14px;cursor:pointer;font-family:var(--sans)">
+            Guardar y aplicar
+          </button>
+          <button onclick="resetIckThresholds()"
+            style="background:transparent;border:1px solid var(--border2);border-radius:7px;color:var(--fg3);font-size:11px;padding:6px 12px;cursor:pointer;font-family:var(--sans)">
+            Restaurar defaults
+          </button>
+        </div>
+        <div style="font-size:8px;color:var(--fg3);font-family:var(--mono)">Default backtest: 1X2/O-U/Combo → 6.0 · BTTS → 7.0 · UEL → 7.0</div>
+      </div>
+    </details>
   </div>
   <div id="jornadaContent"><div class="jornada-empty"><div class="es"><div class="es-icon">📅</div><div class="es-title">Elige una liga</div><div class="es-sub">Selecciona una liga en el menú para ver los partidos y proyecciones del día</div></div></div></div>
 </div>
@@ -1043,7 +1124,7 @@ function checkAccess() {
 
     <!-- ── Match header: teams side-by-side ── -->
     <div class="ana-match-hdr">
-      <div class="card-title" style="justify-content:center;border:none;margin-bottom:14px;padding-bottom:0;font-size:9px;letter-spacing:3px">ÍNDIGO <span style="color:var(--accent)">v3.0</span></div>
+      <div class="card-title" style="justify-content:center;border:none;margin-bottom:14px;padding-bottom:0;font-size:9px;letter-spacing:3px">ÍNDIGO <span style="color:var(--accent)">v4.0</span></div>
       <div class="ana-teams-split">
         <div class="ana-team-home" id="rHN">—</div>
         <div class="ana-vs-center">
@@ -1245,13 +1326,22 @@ function checkAccess() {
     <select id="trkLigaFilter" onchange="renderTracker()" style="background:var(--bg3);border:1px solid var(--border2);border-radius:6px;color:var(--fg);font-size:11px;padding:4px 8px;cursor:pointer;font-family:var(--sans)">
       <option value="">Todas</option>
     </select>
+    <span style="font-size:10px;color:var(--fg3);font-weight:600;letter-spacing:.5px;margin-left:4px">MERCADO</span>
+    <select id="trkMktFilter" onchange="renderTracker()" style="background:var(--bg3);border:1px solid var(--border2);border-radius:6px;color:var(--fg);font-size:11px;padding:4px 8px;cursor:pointer;font-family:var(--sans)">
+      <option value="">Todos</option>
+      <option value="1X2">1X2</option>
+      <option value="Over/Under">Over/Under</option>
+      <option value="BTTS">BTTS</option>
+      <option value="Combo">Combo</option>
+      <option value="Hándicap">Hándicap</option>
+    </select>
     <button id="trkSortBtn" onclick="window._trkSortAsc=!window._trkSortAsc;this.textContent=window._trkSortAsc?'Fecha ↑':'Fecha ↓';renderTracker();" style="background:var(--bg3);border:1px solid var(--border2);border-radius:6px;color:var(--fg);font-size:11px;padding:4px 8px;cursor:pointer;font-family:var(--sans)">Fecha ↓</button>
   </div>
   <div class="pk-list" id="pkList"></div>
 </div>
 
 <div style="margin-top:28px;padding:14px 18px;border-top:1px solid var(--border);font-size:10px;color:var(--fg3);line-height:1.6;text-align:center">
-  ⚠️ ÍNDIGO es un modelo estadístico (Pythagorean + Log5 + Poisson) calibrado con backtest sobre 4,012 partidos de las 5 grandes ligas europeas (2022-2024). El pick principal se limita al mercado 1X2 donde el modelo demostró ventaja real (ICK 7.0-7.9 = ROI +4.9%). Over/Under y BTTS se muestran como referencia pero no tienen edge comprobado. Los datos provienen de ESPN vía proxies públicos y pueden fallar o tener huecos. Apostar implica riesgo — juega con responsabilidad.
+  ⚠️ ÍNDIGO v4.0 es un modelo estadístico (Pythagorean + Log5 + Poisson Bivariado) calibrado con backtest sobre 4,012 partidos de las 5 grandes ligas europeas (2022-2024). El autoguardado elige el mercado de mayor probabilidad entre 1X2, Over/Under, BTTS y combinaciones. ICK 7.0-7.9 = ROI histórico +4.9%. Los datos provienen de ESPN vía proxies públicos y pueden fallar o tener huecos. Apostar implica riesgo — juega con responsabilidad.
 </div>
 </div><!-- /wrap -->
 
@@ -1404,16 +1494,22 @@ function formatEVBadges(evResults, ick = 0, marketDiverges = false) {
 const LC = {
   // HLF = Home Lambda Factor: calibrado por backtest sobre 2022-24, recalibrado con 2024-26.
   // Validado OOS. Recalibrar cada temporada con datos actualizados.
-  'mex.1':          {name:'Liga MX · Apertura 2026',          LG_G:2.55,H:0.64,A:0.36,c:0.82,e:1.80,HLF:1.16},
-  'usa.1':          {name:'MLS 2026',                          LG_G:2.85,H:0.55,A:0.45,c:0.88,e:1.82,HLF:1.08},
-  'esp.1':          {name:'La Liga 2025-26',                   LG_G:2.69,H:0.62,A:0.38,c:1.00,e:1.85,HLF:1.24},
-  'eng.1':          {name:'Premier League 2025-26',            LG_G:2.80,H:0.58,A:0.42,c:1.00,e:1.85,HLF:0.96},
-  'ger.1':          {name:'Bundesliga 2025-26',                LG_G:3.10,H:0.59,A:0.41,c:1.00,e:1.88,HLF:0.94},
-  'ita.1':          {name:'Serie A 2025-26',                   LG_G:2.65,H:0.60,A:0.40,c:1.00,e:1.83,HLF:1.02},
-  'fra.1':          {name:'Ligue 1 2025-26',                   LG_G:2.62,H:0.60,A:0.40,c:1.00,e:1.83,HLF:1.28},
-  'ksa.1':          {name:'Saudi Pro League 2026-27',      LG_G:2.72,H:0.60,A:0.40,c:0.90,e:1.82,HLF:1.12},
-  'uefa.champions': {name:'UEFA Champions League 2025-26', LG_G:2.88, H:0.54, A:0.46, c:0.95, e:1.80,HLF:1.05},
-  'uefa.europa':    {name:'UEFA Europa League 2025-26',    LG_G:2.72, H:0.55, A:0.45, c:0.97, e:1.82,HLF:1.05},
+  // ── Recalibración 2026-11-22 ─────────────────────────────────────────────────────────────
+  // Fuente: Wikipedia (temporadas 2025-26 / 2026 completas o en curso al 22-nov-2026).
+  // LG_G = promedio real de goles por partido. H/A = % victorias entre resultados decisivos.
+  // Cambios vs modelo anterior: MLS +0.40, UCL +0.59 (nuevo fmt 36eq), Bundesliga +0.14,
+  //   Ligue1 +0.20, Serie A -0.22 (H/A recalibrado por caída en ventaja local), PL -0.05.
+  //   La Liga, Europa League y Liga MX sin variación significativa.
+  'mex.1':          {name:'Liga MX · Apertura 2026',         LG_G:2.55,H:0.64,A:0.36,c:0.82,e:1.80,HLF:1.16}, // Sin datos 26, se mantiene
+  'usa.1':          {name:'MLS 2026',                        LG_G:3.25,H:0.55,A:0.45,c:0.88,e:1.82,HLF:1.08}, // 3.25 real (1658G/510P)
+  'esp.1':          {name:'La Liga 2025-26',                 LG_G:2.69,H:0.62,A:0.38,c:1.00,e:1.85,HLF:1.24}, // 2.69 exacto (1024G/380P)
+  'eng.1':          {name:'Premier League 2025-26',          LG_G:2.75,H:0.58,A:0.42,c:1.00,e:1.85,HLF:0.96}, // 2.75 real (1045G/380P)
+  'ger.1':          {name:'Bundesliga 2025-26',              LG_G:3.24,H:0.59,A:0.41,c:1.00,e:1.88,HLF:0.94}, // 3.24 real (990G/306P)
+  'ita.1':          {name:'Serie A 2025-26',                 LG_G:2.43,H:0.53,A:0.47,c:1.00,e:1.83,HLF:1.02}, // 2.43 real (922G/380P); H 0.60→0.53 (148H-99D-133A)
+  'fra.1':          {name:'Ligue 1 2025-26',                 LG_G:2.82,H:0.61,A:0.39,c:1.00,e:1.83,HLF:1.28}, // 2.82 real (863G/306P)
+  'ksa.1':          {name:'Saudi Pro League 2026-27',        LG_G:2.91,H:0.60,A:0.40,c:0.90,e:1.82,HLF:1.12}, // 2.91 parcial al 24-oct-26 (273G/94P)
+  'uefa.champions': {name:'UEFA Champions League 2025-26',   LG_G:3.47,H:0.54,A:0.46,c:0.95,e:1.80,HLF:1.05}, // 3.47 real (655G/189P; nuevo fmt 36 equipos)
+  'uefa.europa':    {name:'UEFA Europa League 2025-26',      LG_G:2.71,H:0.55,A:0.45,c:0.97,e:1.82,HLF:1.05}, // 2.71 real (512G/189P)
 };
 
 // ─── ESPN FETCH with JSONP + proxy cascade ────────────────────
@@ -2050,6 +2146,9 @@ async function calcular() {
   document.getElementById('rHU').textContent=un;
   document.getElementById('rHUP').textContent=pct(r.pU);
 
+  // ── Guardar lambdas para panel DC_RHO backtest ──
+  window._lastRhoMatchData = { lH: r.lH, lA: r.lA };
+
   // ── Marcadores más probables (top 5 de la cuadrícula Poisson) ──
   const sortedGrid=buildPoissonGrid(r.lH,r.lA,9).sort((a,b)=>b.p-a.p);
   // Render Poisson heatmap
@@ -2168,6 +2267,33 @@ function renderTracker(){
   // Stats bar
   const rateColor = !decided.length ? 'var(--fg3)' : rate>=55 ? 'var(--green)' : rate>=40 ? 'var(--yellow)' : 'var(--red)';
 
+  // ── Brier Score (calibración) · v4.0 ──
+  // Mide la calidad de calibración: 0 = perfecto, 1 = pésimo
+  // Fórmula: media de (prob_pick - resultado_real)²
+  // Brier Score <0.25 = bien calibrado, 0.25-0.33 = aceptable, >0.33 = descalibrado
+  const brierPicks = decided.filter(p => p.prob != null && !isNaN(parseFloat(p.prob)));
+  let brierScore = null, brierSkill = null;
+  if (brierPicks.length >= 5) {
+    const bs = brierPicks.reduce((sum, p) => {
+      const pred = parseFloat(p.prob) / 100; // prob guardada en 0-100
+      const actual = p.result === 'win' ? 1 : 0;
+      return sum + Math.pow(pred - actual, 2);
+    }, 0) / brierPicks.length;
+    brierScore = bs;
+    // Brier Skill Score vs baseline (climatología: prob media del historial)
+    const avgProb = brierPicks.reduce((s,p) => s + parseFloat(p.prob)/100, 0) / brierPicks.length;
+    const bsRef = avgProb * (1 - avgProb); // baseline climatológico
+    brierSkill = bsRef > 0 ? 1 - bs / bsRef : null;
+  }
+  const brierColor = brierScore === null ? 'var(--fg3)'
+    : brierScore < 0.20 ? 'var(--green)'
+    : brierScore < 0.25 ? 'var(--yellow)'
+    : 'var(--red)';
+  const brierSkillColor = brierSkill === null ? 'var(--fg3)'
+    : brierSkill > 0.05 ? 'var(--green)'
+    : brierSkill > 0 ? 'var(--yellow)'
+    : 'var(--red)';
+
   // ── Racha actual (current streak) ──
   const decidedByDate = [...picks].filter(p=>p.result!=='pending').sort((a,b)=>(a.ds||a.date||'').localeCompare(b.ds||b.date||''));
   let streakLen=0, streakType='';
@@ -2218,7 +2344,7 @@ function renderTracker(){
   })();
 
   // Breakdown por mercado
-  const markets = ['1X2','Over/Under','BTTS','Hándicap','Otro'];
+  const markets = ['1X2','Over/Under','BTTS','Combo','Hándicap','Otro'];
   const mktStats = markets.map(m => {
     const mp = picks.filter(p=>p.market===m);
     const md = mp.filter(p=>p.result!=='pending');
@@ -2353,6 +2479,30 @@ function renderTracker(){
       </div>` : '';
   })();
 
+  // Brier score HTML tile
+  const brierHtml = brierScore !== null ? `
+    <div style="margin-top:14px;padding-top:14px;border-top:1px solid var(--border)">
+      <div style="font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:1.5px;color:var(--fg3);margin-bottom:10px">Calibración · Brier Score</div>
+      <div style="display:flex;gap:12px;flex-wrap:wrap">
+        <div class="ts" style="flex:1;min-width:90px">
+          <div class="ts-v" style="color:${brierColor}">${brierScore.toFixed(3)}</div>
+          <div class="ts-l">Brier Score</div>
+          <div style="font-size:8px;color:var(--fg3);margin-top:2px">${brierScore < 0.20 ? '✓ Bien calibrado' : brierScore < 0.25 ? '~ Aceptable' : '✗ Descalibrado'}</div>
+        </div>
+        ${brierSkill !== null ? `<div class="ts" style="flex:1;min-width:90px">
+          <div class="ts-v" style="color:${brierSkillColor}">${(brierSkill*100).toFixed(1)}%</div>
+          <div class="ts-l">Skill vs base</div>
+          <div style="font-size:8px;color:var(--fg3);margin-top:2px">${brierSkill > 0.05 ? '✓ Edge real' : brierSkill > 0 ? '~ Marginal' : '✗ Sin edge'}</div>
+        </div>` : ''}
+        <div class="ts" style="flex:1;min-width:90px">
+          <div class="ts-v" style="color:var(--fg3);font-size:18px">${brierPicks.length}</div>
+          <div class="ts-l">Muestra</div>
+          <div style="font-size:8px;color:var(--fg3);margin-top:2px">${brierPicks.length >= 30 ? '✓ Significativa' : '~ Crecer muestra'}</div>
+        </div>
+      </div>
+      <div style="font-size:8px;color:var(--fg3);margin-top:8px;line-height:1.5">BS = media de (prob - resultado)² · 0 = perfecto · <0.20 = bueno · Skill Score = mejora vs pronóstico trivial</div>
+    </div>` : '';
+
   document.getElementById('trkStats').innerHTML=`
     <div class="ts">
       <div class="ts-v">${total}</div>
@@ -2371,7 +2521,7 @@ function renderTracker(){
       <div class="ts-l">% Acierto</div>
       ${streakLabel ? `<div class="ts-streak">${streakLabel}</div>` : ''}
     </div>
-  ` + sparkHtml + ickHtml + mktHtml + mktIckHtml + ligaHtml;
+  ` + sparkHtml + ickHtml + mktHtml + mktIckHtml + ligaHtml + brierHtml;
 
   // Populate liga filter dropdown
   const normLigaFilter = s => (s||'').replace(/\s*\d{4}-\d{2,4}$/,'').trim();
@@ -2382,6 +2532,8 @@ function renderTracker(){
     filterSel.innerHTML = '<option value="">Todas</option>' + allLigas.map(l=>`<option value="${l}"${l===curVal?' selected':''}>${l}</option>`).join('');
   }
   const filterVal = filterSel ? filterSel.value : '';
+  const mktFilterSel = document.getElementById('trkMktFilter');
+  const mktFilterVal = mktFilterSel ? mktFilterSel.value : '';
   // Sort picks by date — direction controlled by toggle (default: descending = más reciente primero)
   const sortAsc = !!window._trkSortAsc;
   const sortedPicks = [...picks].sort((a,b) => {
@@ -2389,7 +2541,9 @@ function renderTracker(){
     const db = b.ds || b.date || '';
     return sortAsc ? da.localeCompare(db) : db.localeCompare(da);
   });
-  const visiblePicks = filterVal ? sortedPicks.filter(p => normLigaFilter(p.league) === filterVal) : sortedPicks;
+  const visiblePicks = sortedPicks
+    .filter(p => !filterVal || normLigaFilter(p.league) === filterVal)
+    .filter(p => !mktFilterVal || p.market === mktFilterVal);
 
   // Lista de picks
   const list=document.getElementById('pkList');
@@ -2643,13 +2797,14 @@ function toggleTracker(){
 renderTracker();
 
 // Init tab slider
-setTimeout(() => moveTabSlider('tabAnalisis'), 60);
+// Jornada es la experiencia de entrada; Análisis queda como herramienta avanzada.
+setTimeout(() => { switchTab('jornada'); initIckSliders(); }, 60);
 
 // ── Monitoreo de calibración ──
 // Fecha de última calibración del modelo. Actualizar cada vez que se recalibren HLF/params.
 // Avisa al usuario si llevan >30 días sin actualizar el modelo.
 (function(){
-  const LAST_CALIB = '2026-10-24'; // fecha de última recalibración
+  const LAST_CALIB = '2026-11-22'; // fecha de última recalibración
   const CALIB_TTL_DAYS = 30;
   const badge = document.getElementById('calibBadge');
   if (!badge) return;
@@ -2813,6 +2968,7 @@ async function loadJornada() {
   _todayPickTarget = 0;
   _todayPickDone = 0;
   _todayDS = getDateStr(0);
+  window._todayMatchesForPolling = [];
 
   // Apply league theme
   setLeagueTheme(code);
@@ -2872,6 +3028,11 @@ async function loadJornada() {
   }
 
   const totalEvents = dayResults.reduce((s,d)=>s+d.events.length,0);
+  // Actualizar resumen visible de la jornada.
+  const _factDate = document.getElementById('jornadaFactDate');
+  const _factGames = document.getElementById('jornadaFactGames');
+  if (_factDate) _factDate.textContent = fmtDateLabel(dayResults[0]?.ds || _todayDS, false).toUpperCase();
+  if (_factGames) _factGames.textContent = totalEvents || '—';
   if (!totalEvents) {
     // No hay partidos hoy — buscar el día más próximo con partidos reales
     content.innerHTML = `<div class="jornada-empty"><div class="es"><div class="es-icon" style="opacity:.5">⟳</div><div class="es-title">Buscando partidos</div><div class="es-sub">Consultando el calendario de la liga…</div></div></div>`;
@@ -2980,6 +3141,9 @@ async function loadJornada() {
     _pickDoneByDate[ds] = _pickDoneByDate[ds] || 0;
     if (ds === _todayDS) {
       _todayPickTarget += matchList.length;
+      // Acumular partidos de hoy para polling (se lanza una sola vez al final)
+      matchList.forEach(m => { m._leagueCode = code; });
+      window._todayMatchesForPolling = (window._todayMatchesForPolling || []).concat(matchList);
     }
     // Insert ranking placeholder at top of content (only once, for any date)
     if (!document.getElementById('rankingSection')) {
@@ -2995,6 +3159,11 @@ async function loadJornada() {
       if (i % 4 === 3) await new Promise(r => setTimeout(r, 300));
     }
     globalIdx += matchList.length;
+  }
+  // ── Lanzar polling de alertas en vivo UNA sola vez con todos los partidos de hoy ──
+  if (window._todayMatchesForPolling?.length) {
+    startLiveAlertPolling(window._todayMatchesForPolling, getDateStr(0));
+    window._todayMatchesForPolling = [];
   }
 }
 
@@ -3257,6 +3426,8 @@ async function enrichMatchCard(idx, m, code, ds, espnOdds, oddsEvents) {
     const modelProbs = gridMarkets(r.grid);
     const evResults = realOdds ? calculateEV(modelProbs, realOdds) : [];
     const rec = buildRec(r, fH, fA, evResults);
+    // Guardar lambdas del último partido cargado (para DC_RHO backtest panel)
+    window._lastRhoMatchData = { lH: r.lH, lA: r.lA };
 
     // ── Trend badges ──
     function trendBadge(games) {
@@ -3276,15 +3447,60 @@ async function enrichMatchCard(idx, m, code, ds, espnOdds, oddsEvents) {
     const tH = trendBadge(fH.games);
     const tA = trendBadge(fA.games);
 
-    // ── Auto-guardar pick en tracker (sin duplicados) ──
+    // ── Auto-guardar pick en tracker (sin duplicados) · v4.0 ──
+    // Fix race condition: re-lee localStorage justo antes de escribir para no
+    // sobreescribir picks guardados por fetch concurrentes de otras ligas.
+    // Multi-market: elige el mercado con la probabilidad más alta entre 1X2,
+    // Over/Under, BTTS y combos — no siempre 1X2.
+    const matchId = `${ds}_${m.homeId}_${m.awayId}`; // scope externo: visible en la card HTML
     try {
-      const matchId = `${ds}_${m.homeId}_${m.awayId}`;
-      const existingPicks = getPicks();
-      const alreadySaved = existingPicks.some(p => p.matchId === matchId);
-      if (!alreadySaved && r.ick >= 5.0 && !m.isCompleted) {
-        const mkt = /Local|Empate|Visitante| gana$/.test(rec.primary) ? '1X2'
-                  : /Over|Under/.test(rec.primary) ? 'Over/Under'
-                  : /BTTS/.test(rec.primary) ? 'BTTS' : 'Otro';
+      // Primera lectura: revisar si ya fue guardado (control rápido)
+      if (!getPicks().some(p => p.matchId === matchId) && r.ick >= 5.0 && !m.isCompleted) {
+        // ── Elegir el mejor mercado de forma óptima ──
+        // Evaluar todos los mercados disponibles y seleccionar el de mayor probabilidad
+        const gm = modelProbs; // ya calculado como gridMarkets(r.grid) arriba
+        // Candidatos: [nombre_legible, prob, etiqueta_mercado]
+        const candidates = [
+          // 1X2
+          { pick: `${m.homeName} gana`,  prob: r.pW, market: '1X2' },
+          { pick: 'Empate',               prob: r.pD, market: '1X2' },
+          { pick: `${m.awayName} gana`,  prob: r.pL, market: '1X2' },
+          // Over/Under
+          { pick: 'Over 2.5',  prob: r.pO,              market: 'Over/Under' },
+          { pick: 'Under 2.5', prob: 1 - r.pO,           market: 'Over/Under' },
+          { pick: 'Over 1.5',  prob: gm['Over 1.5'] || 0, market: 'Over/Under' },
+          // BTTS
+          { pick: 'BTTS Sí', prob: r.pB,       market: 'BTTS' },
+          { pick: 'BTTS No', prob: 1 - r.pB,   market: 'BTTS' },
+          // Doble chance (si es suficientemente alta)
+          { pick: '1X (Local o Empate)', prob: gm['1X'] || 0, market: '1X2' },
+          { pick: 'X2 (Empate o Visitante)', prob: gm['X2'] || 0, market: '1X2' },
+          // Combinaciones
+          { pick: `${m.homeName} & Over 1.5`, prob: gm['Local & Over 1.5'] || 0, market: 'Combo' },
+          { pick: `${m.awayName} & Over 1.5`, prob: gm['Visitante & Over 1.5'] || 0, market: 'Combo' },
+          { pick: `${m.homeName} & BTTS`,     prob: gm['Local & BTTS'] || 0,      market: 'Combo' },
+          { pick: `${m.awayName} & BTTS`,     prob: gm['Visitante & BTTS'] || 0,  market: 'Combo' },
+        ];
+        // Umbral mínimo por tipo de mercado para guardar como pick estrella
+        // (los combos tienen probabilidad inherentemente más baja)
+        const minThreshold = { '1X2': 0.42, 'Over/Under': 0.52, 'BTTS': 0.52, 'Combo': 0.42 };
+        // Si hay valuePick (EV positivo con momios reales), siempre tiene prioridad
+        let bestCandidate;
+        if (rec.valuePick) {
+          bestCandidate = {
+            pick: rec.valuePick.market,
+            prob: rec.valuePick.prob,
+            market: /Over|Under/.test(rec.valuePick.market) ? 'Over/Under'
+                  : /BTTS/.test(rec.valuePick.market) ? 'BTTS' : '1X2'
+          };
+        } else {
+          // Filtrar candidatos que superan el umbral mínimo de su mercado
+          const validCandidates = candidates.filter(c => c.prob >= (minThreshold[c.market] || 0.42));
+          // Elegir el de mayor probabilidad
+          bestCandidate = validCandidates.length
+            ? validCandidates.reduce((a, b) => b.prob > a.prob ? b : a)
+            : candidates.reduce((a, b) => b.prob > a.prob ? b : a); // fallback: el más probable
+        }
         const autoPick = {
           id: Date.now() + Math.random(),
           matchId,
@@ -3293,27 +3509,40 @@ async function enrichMatchCard(idx, m, code, ds, espnOdds, oddsEvents) {
           league: (LC[code]?.name || code).split('·')[0].trim().replace(/\s*\d{4}-\d{2,4}$/,''),
           home: m.homeName,
           away: m.awayName,
-          pick: rec.primary,
-          market: mkt,
-          prob: +(rec.primaryProb * 100).toFixed(1),
+          pick: bestCandidate.pick,
+          market: bestCandidate.market,
+          prob: +(bestCandidate.prob * 100).toFixed(1),
           ick: r.ick.toFixed(1),
           result: 'pending',
           auto: true
         };
-        existingPicks.unshift(autoPick);
-        setPicks(existingPicks);
-        renderTracker();
+        // ── Fix race condition: segunda lectura fresca justo antes de escribir ──
+        // Si entre la primera lectura y aquí otro fetch guardó el mismo partido,
+        // la segunda lectura lo detecta y evita duplicados.
+        const freshPicks = getPicks();
+        if (!freshPicks.some(p => p.matchId === matchId)) {
+          freshPicks.unshift(autoPick);
+          setPicks(freshPicks);
+          renderTracker();
+        }
       }
     } catch(e) { console.warn('auto-save pick error', e); }
 
-    // Collect picks for dynamic ranking (all dates)
-    const _dec = /Over|Under/.test(rec.primary) ? americanToDec(espnOdds?.ouOver) : null;
+    // Collect picks for dynamic ranking (all dates).
+    // Prioriza señales VALOR válidas; conserva el pronóstico como fallback informativo.
+    const _rankPick = rec.valuePick ? `VALOR · ${rec.valuePick.market}` : rec.primary;
+    const _rankProb = rec.valuePick ? rec.valuePick.prob : rec.primaryProb;
+    const _rankEV = rec.valuePick ? rec.valuePick.ev : 0;
+    const _dec = rec.valuePick?.odds || (/Over|Under/.test(rec.primary) ? americanToDec(espnOdds?.ouOver) : null);
     _picksByDate[ds] = _picksByDate[ds] || [];
-    _picksByDate[ds].push({ homeName: m.homeName, awayName: m.awayName, pick: rec.primary, prob: rec.primaryProb, ick: r.ick, dec: _dec, league: code });
+    _picksByDate[ds].push({ homeName: m.homeName, awayName: m.awayName, pick: _rankPick, prob: _rankProb, ick: r.ick, dec: _dec, league: code, isValue: !!rec.valuePick, ev: _rankEV });
     _pickDoneByDate[ds] = (_pickDoneByDate[ds] || 0) + 1;
     if (ds === _todayDS) {
       _jornadaPicks = _picksByDate[ds];
       _todayPickDone++;
+      // Actualizar contador de auto-picks en la jornada header
+      const _autoEl = document.getElementById('jornadaFactAuto');
+      if (_autoEl) _autoEl.textContent = `${_todayPickDone}/${_todayPickTarget}`;
       if (_todayPickDone >= _todayPickTarget) renderRankingSection();
     } else if (_pickDoneByDate[ds] >= (_pickTargetByDate[ds] || 0)) {
       // If this is the currently visible date, refresh ranking
@@ -3358,6 +3587,22 @@ async function enrichMatchCard(idx, m, code, ds, espnOdds, oddsEvents) {
     const bsPct = (bs.p * 100).toFixed(1);
     const bsResult = bs.h > bs.a ? 'Local' : bs.h < bs.a ? 'Visitante' : 'Empate';
     const bsColor = bs.h > bs.a ? 'var(--green)' : bs.h < bs.a ? 'var(--red)' : 'var(--yellow)';
+    // Separar tags por tipo para mostrarlos en zonas distintas
+    const tagsValor = rec.tags.filter(t => t.label.startsWith('VALOR:') || t.label.startsWith('EV no'));
+    const tagsSenal = rec.tags.filter(t => !t.label.startsWith('VALOR:') && !t.label.startsWith('EV no') && t.cls !== 'bad');
+    const tagsBad   = rec.tags.filter(t => t.cls === 'bad');
+    const senalHtml = tagsSenal.map(t=>`<span class="mc-mkt ${t.cls}">${t.label}</span>`).join('');
+    const badHtml   = tagsBad.map(t=>`<span class="mc-mkt ${t.cls}">${t.label}</span>`).join('');
+    // Zona VALOR: EV vs cuotas de casa (pregunta distinta al pronóstico del modelo)
+    const valorZoneHtml = evResults.length ? `
+      <div class="mc-zona mc-zona-valor">
+        <span class="mc-zona-lbl">vs mercado</span>
+        <div class="mc-ev">${evHtml}</div>
+      </div>` : (tagsValor.length ? `
+      <div class="mc-zona mc-zona-valor">
+        <span class="mc-zona-lbl">vs mercado</span>
+        <div class="mc-markets">${tagsValor.map(t=>`<span class="mc-mkt ${t.cls}">${t.label}</span>`).join('')}</div>
+      </div>` : '');
     el.innerHTML = `
       <div class="mc-header">
         <span class="mc-time">${m.statusLbl}</span>
@@ -3380,18 +3625,35 @@ async function enrichMatchCard(idx, m, code, ds, espnOdds, oddsEvents) {
           <div class="mc-pick-divider"></div>
           <div class="mc-pick-lambda">λ&nbsp;${r.lH.toFixed(2)}·${r.lA.toFixed(2)} ${mixedWarn}</div>
         </div>
-        <div class="mc-score-row">
-          <span class="mc-score-lbl">Resultado probable</span>
+        <div class="mc-score-row" title="Marcador más frecuente dentro del escenario pronosticado">
+          <span class="mc-score-lbl">Escenario más probable</span>
           <span class="mc-score-val" style="color:${bsColor}">${bs.h}–${bs.a}</span>
-          <span class="mc-score-res">${bsResult}</span>
           <span class="mc-score-pct">${bsPct}%</span>
         </div>
-        <div class="mc-footer">
-          <div class="mc-markets">${rec.tags.map(t=>`<span class="mc-mkt ${t.cls}">${t.label}</span>`).join('')} ${valorHtml}</div>
-          <div class="mc-ev">${evHtml}</div>
+        ${senalHtml || badHtml ? `
+        <div class="mc-zona mc-zona-senales">
+          <span class="mc-zona-lbl">señales</span>
+          <div class="mc-markets">${senalHtml}${badHtml}</div>
+        </div>` : ''}
+        ${valorZoneHtml}
+        <div class="mc-result-row" id="mcres_${matchId}">
+          <span class="mc-zona-lbl" style="display:inline;margin-bottom:0;margin-right:6px">resultado</span>
+          <button class="mc-res-btn mc-res-w" onclick="event.stopPropagation();setCardResult('${matchId}',this,'win')" title="Acierto">✓</button>
+          <button class="mc-res-btn mc-res-l" onclick="event.stopPropagation();setCardResult('${matchId}',this,'loss')" title="Fallo">✗</button>
+          <button class="mc-res-btn mc-res-p" onclick="event.stopPropagation();setCardResult('${matchId}',this,'pending')" title="Pendiente">⏳</button>
         </div>
       </div>
     `;
+    // Restaurar estado visual del resultado si ya fue marcado
+    const _savedRes = getPicks().find(p => p.matchId === matchId)?.result;
+    if (_savedRes && _savedRes !== 'pending') {
+      const _resRow = document.getElementById(`mcres_${matchId}`);
+      if (_resRow) {
+        const _btn = _resRow.querySelector(_savedRes === 'win' ? '.mc-res-w' : '.mc-res-l');
+        if (_btn) _btn.classList.add('active');
+        el.style.borderTop = `3px solid ${_savedRes === 'win' ? 'var(--green)' : 'var(--red)'}`;
+      }
+    }
     // Animate ICK badge counting up
     const ickBadgeEl = el.querySelector('.mc-ick-badge');
     animateICK(ickBadgeEl, r.ick, ickColor);
@@ -3404,11 +3666,145 @@ async function enrichMatchCard(idx, m, code, ds, espnOdds, oddsEvents) {
     _pickDoneByDate[ds] = (_pickDoneByDate[ds] || 0) + 1;
     if (ds === _todayDS) {
       _todayPickDone++;
+      const _autoElErr = document.getElementById('jornadaFactAuto');
+      if (_autoElErr) _autoElErr.textContent = `${_todayPickDone}/${_todayPickTarget}`;
       if (_todayPickDone >= _todayPickTarget) renderRankingSection();
     } else if (_pickDoneByDate[ds] >= (_pickTargetByDate[ds] || 0)) {
       if (_activeRankingDS === ds) renderRankingSection();
     }
   }
+}
+
+// ── Umbrales ICK configurables ──
+// Defaults: valores calibrados con backtest (5 grandes ligas 2022-2024)
+const ICK_THR_DEFAULTS = { base: 6.0, btts: 7.0, uel: 7.0 };
+function getIckThresholds() {
+  try {
+    const saved = JSON.parse(localStorage.getItem('indigo_ick_thr') || '{}');
+    return {
+      base: saved.base ?? ICK_THR_DEFAULTS.base,
+      btts: saved.btts ?? ICK_THR_DEFAULTS.btts,
+      uel:  saved.uel  ?? ICK_THR_DEFAULTS.uel,
+    };
+  } catch(e) { return { ...ICK_THR_DEFAULTS }; }
+}
+function saveIckThresholds(base, btts, uel) {
+  try { localStorage.setItem('indigo_ick_thr', JSON.stringify({ base, btts, uel })); } catch(e) {}
+  renderRankingSection();
+  showToast('✓ Umbrales ICK guardados', 2500);
+}
+function resetIckThresholds() {
+  try { localStorage.removeItem('indigo_ick_thr'); } catch(e) {}
+  // Restaurar sliders a defaults
+  ['base','btts','uel'].forEach(k => {
+    const sl = document.getElementById(`ickSlider_${k}`);
+    const lbl = document.getElementById(`ickSliderLbl_${k}`);
+    if (sl) sl.value = ICK_THR_DEFAULTS[k];
+    if (lbl) lbl.textContent = ICK_THR_DEFAULTS[k].toFixed(1);
+  });
+  renderRankingSection();
+  showToast('↺ Umbrales restaurados a valores backtest', 2500);
+}
+function initIckSliders() {
+  const thr = getIckThresholds();
+  ['base','btts','uel'].forEach(k => {
+    const sl = document.getElementById(`ickSlider_${k}`);
+    const lbl = document.getElementById(`ickSliderLbl_${k}`);
+    if (sl) { sl.value = thr[k]; sl.oninput = () => { if(lbl) lbl.textContent = parseFloat(sl.value).toFixed(1); }; }
+    if (lbl) lbl.textContent = thr[k].toFixed(1);
+  });
+}
+
+// ── Marcar resultado desde la card de jornada ──
+function setCardResult(matchId, btn, result) {
+  // Actualizar en localStorage
+  const picks = getPicks();
+  const idx = picks.findIndex(p => p.matchId === matchId);
+  if (idx >= 0) {
+    picks[idx].result = result;
+    setPicks(picks);
+    renderTracker(); // sincroniza stats
+  }
+  // Feedback visual en la card
+  const row = btn.closest('.mc-result-row');
+  if (row) {
+    row.querySelectorAll('.mc-res-btn').forEach(b => b.classList.remove('active'));
+    if (result !== 'pending') btn.classList.add('active');
+  }
+  // Borde de la card
+  const card = btn.closest('.match-card');
+  if (card) {
+    const ickRaw = card.style.borderTop?.includes('fbbf24') ? '#fbbf24' // ICK elite
+      : card.style.borderTop?.includes('34d399') ? '#34d399'
+      : card.style.borderTop?.includes('5a7090') ? '#5a7090' : null;
+    if (result === 'win')      card.style.borderTop = '3px solid var(--green)';
+    else if (result === 'loss') card.style.borderTop = '3px solid var(--red)';
+    else if (ickRaw)           card.style.borderTop = `3px solid ${ickRaw}`;
+  }
+  showToast(result === 'win' ? '✓ Acierto registrado' : result === 'loss' ? '✗ Fallo registrado' : '⏳ Pendiente', 2500);
+}
+
+// ── Live-match alert polling ──
+// Arranca después de loadJornada(). Revisa cada 60 s si algún partido pasó
+// de programado a "en vivo" y muestra un toast de aviso.
+let _liveAlertInterval = null;
+let _liveStatusCache = {}; // matchId → última state conocida
+
+function startLiveAlertPolling(matchList, ds) {
+  if (_liveAlertInterval) clearInterval(_liveAlertInterval);
+  _liveStatusCache = {};
+  // Solo pollear si la jornada es hoy
+  if (ds !== getDateStr(0)) return;
+
+  _liveAlertInterval = setInterval(async () => {
+    for (const ev of matchList) {
+      try {
+        const url = `https://site.api.espn.com/apis/site/v2/sports/soccer/${ev._leagueCode}/summary?event=${ev.id}`;
+        const data = await espnFetch(url);
+        const st = data?.header?.competitions?.[0]?.status?.type?.state;
+        if (!st) continue;
+        const prev = _liveStatusCache[ev.id];
+        _liveStatusCache[ev.id] = st;
+        if (prev && prev !== 'in' && st === 'in') {
+          // Partido acaba de comenzar
+          const hName = ev.homeName || '?';
+          const aName = ev.awayName || '?';
+          showToast(`🔴 En vivo: ${hName} vs ${aName}`, 6000);
+        }
+        // Dejar de pollear si todos los partidos terminaron
+        if (st === 'post') delete _liveStatusCache[ev.id];
+      } catch(e) { /* silencioso */ }
+    }
+    if (Object.keys(_liveStatusCache).length === 0) {
+      clearInterval(_liveAlertInterval);
+      _liveAlertInterval = null;
+    }
+  }, 60000);
+}
+
+function showToast(msg, duration = 4000) {
+  let toast = document.getElementById('_indigoToast');
+  if (!toast) {
+    toast = document.createElement('div');
+    toast.id = '_indigoToast';
+    toast.style.cssText = `
+      position:fixed;bottom:28px;left:50%;transform:translateX(-50%) translateY(20px);
+      background:var(--bg2,#1e1e2e);border:1px solid var(--border2,rgba(129,140,248,.25));
+      color:var(--fg,#e2e8f0);padding:10px 20px;border-radius:12px;font-size:13px;
+      font-family:var(--sans,system-ui);box-shadow:0 4px 20px rgba(0,0,0,.35);
+      z-index:9999;opacity:0;transition:opacity .3s,transform .3s;pointer-events:none;
+      max-width:min(380px,90vw);text-align:center;line-height:1.4;
+    `;
+    document.body.appendChild(toast);
+  }
+  toast.textContent = msg;
+  toast.style.opacity = '1';
+  toast.style.transform = 'translateX(-50%) translateY(0)';
+  clearTimeout(toast._timer);
+  toast._timer = setTimeout(() => {
+    toast.style.opacity = '0';
+    toast.style.transform = 'translateX(-50%) translateY(20px)';
+  }, duration);
 }
 
 function renderRankingSection() {
@@ -3422,18 +3818,20 @@ function renderRankingSection() {
   const srcPicks = _activeRankingDS
     ? (_picksByDate[_activeRankingDS] || [])
     : Object.values(_picksByDate).flat();
-  const allPicks = srcPicks.slice().sort((a,b) => b.ick - a.ick);
-  // PASO 5.7: Excluir BTTS con ICK < 7.0 del ranking
-  // PASO 5.8: Excluir Europa League con ICK < 7.0 del ranking
-  // PASO 5.9: Excluir 1X2 con ICK < 6.0 del ranking
+  // Las oportunidades VALOR tienen prioridad; después se ordena por EV y luego por ICK.
+  const allPicks = srcPicks.slice().sort((a,b) =>
+    (Number(!!b.isValue) - Number(!!a.isValue)) || ((b.ev || 0) - (a.ev || 0)) || (b.ick - a.ick)
+  );
+  // PASO 5.7/5.8/5.9: Umbrales ICK configurables por usuario (defaults calibrados con backtest)
+  const _ickThr = getIckThresholds();
   const picks = allPicks.filter(p => {
     const isBTTS = /BTTS/i.test(p.pick);
     const isOU   = /Over|Under/i.test(p.pick);
     const is1X2  = !isBTTS && !isOU;
     const isUEL  = (p.league || '') === 'uefa.europa';
-    if (isBTTS && p.ick < 7.0) return false;
-    if (isUEL  && p.ick < 7.0) return false;
-    if (is1X2  && p.ick < 6.0) return false;
+    if (isBTTS && p.ick < _ickThr.btts) return false;
+    if (isUEL  && p.ick < _ickThr.uel) return false;
+    if (is1X2  && p.ick < _ickThr.base) return false;
     return true;
   });
   if (!picks.length) {
@@ -3442,9 +3840,10 @@ function renderRankingSection() {
     return;
   }
 
-  // Only show Pick del día if best pick has ICK >= 6.0
+  // Only show Pick del día si supera el umbral base configurado
+  const _ickThrTop = getIckThresholds();
   const top = picks[0];
-  if (top.ick < 6.0) {
+  if (top.ick < _ickThrTop.base) {
     const dayLbl = _activeRankingDS ? fmtDateLabel(_activeRankingDS, false) : 'en rango';
     rankEl.innerHTML = `<div class="rank-no-pick"><div class="es" style="padding:28px 24px"><div class="es-icon">📭</div><div class="es-title">Sin picks de confianza</div><div class="es-sub">${dayLbl} · Mejor ICK disponible: ${top.ick.toFixed(1)}</div></div></div>`;
     requestAnimationFrame(() => { rankEl.style.opacity='1'; setTimeout(()=>{rankEl.style.transition='';rankEl.style.opacity='';},200); });
@@ -3455,7 +3854,7 @@ function renderRankingSection() {
   const topHtml = `
   <div class="rank-sticky-wrap">
   <div class="rank-hero">
-    <div class="rank-hero-badge">⭐ PICK ${_activeRankingDS ? fmtDateLabel(_activeRankingDS,false).toUpperCase() : 'GLOBAL'}</div>
+    <div class="rank-hero-badge">⭐ SEÑAL DESTACADA · ${_activeRankingDS ? fmtDateLabel(_activeRankingDS,false).toUpperCase() : 'JORNADA'}</div>
     <div class="rank-hero-match">${top.homeName} <span class="rank-hero-vs">vs</span> ${top.awayName}</div>
     <div class="rank-hero-divider"></div>
     <div class="rank-hero-pick">${top.pick}</div>
@@ -3487,8 +3886,9 @@ function renderRankingSection() {
     </div>`;
   }).join('');
 
-  // ── Parlay del Día (top 3 ICK ≥ 6.0) ──
-  const parlayPicks = picks.filter(p => p.ick >= 6.0).slice(0, 3);
+  // ── Parlay del Día (top 3 ICK ≥ umbral base) ──
+  const _ickThrParlay = getIckThresholds();
+  const parlayPicks = picks.filter(p => p.ick >= _ickThrParlay.base).slice(0, 3);
   let parlayHtml = '';
   if (parlayPicks.length >= 2) {
     const combProb = parlayPicks.reduce((acc, p) => acc * p.prob, 1);
@@ -3527,7 +3927,7 @@ function renderRankingSection() {
 
   rankEl.innerHTML = `
     ${topHtml}
-    <div class="rank-list-hdr">📊 RANKING DEL DÍA</div>
+    <div class="rank-list-hdr">PARTIDOS Y ESCENARIOS DEL MODELO</div>
     <div class="rank-list">${listHtml}</div>
     ${parlayHtml}
   `;
@@ -3722,24 +4122,24 @@ function buildRec(r, H, A, evResults) {
     tags.push({label:`EV no accionable · ${why}`, cls:'warn'});
   }
 
-  // Over/Under
-  if (r.pO > 0.58)      tags.push({label:`Over 2.5 ✓`, cls:'good'});
-  else if (r.pO < 0.42) tags.push({label:`Under 2.5 ✓`, cls:'good'});
-  else                   tags.push({label:'Over/Under: zona gris', cls:'warn'});
+  // ── Orden de señales: 1. Doble chance · 2. Over 1.5 · 3. Over/Under · 4. BTTS · 5. Combinaciones ──
 
-  // BTTS
-  if (r.pB > 0.55)      tags.push({label:'BTTS Sí ✓', cls:'good'});
-  else if (r.pB < 0.40) tags.push({label:'BTTS No ✓', cls:'good'});
-  else                   tags.push({label:'BTTS: zona gris', cls:'warn'});
-
-  // Doble chance (solo si es fuerte: >70%)
+  // Doble chance (solo si es fuerte: >70%) — primero porque reduce riesgo
   if (gm['1X'] > 0.70) tags.push({label:`1X ${(gm['1X']*100).toFixed(0)}%`, cls:'good'});
   if (gm['X2'] > 0.70) tags.push({label:`X2 ${(gm['X2']*100).toFixed(0)}%`, cls:'good'});
 
   // Over 1.5 (backtest: 78% accuracy OOS)
   if (gm['Over 1.5'] > 0.75) tags.push({label:`Over 1.5 ${(gm['Over 1.5']*100).toFixed(0)}%`, cls:'good'});
 
-  // Combinaciones (solo si probabilidad > 40%)
+  // Over/Under 2.5 — solo mostrar si hay señal clara; zona gris = silencio
+  if (r.pO > 0.58)      tags.push({label:`Over 2.5 ${(r.pO*100).toFixed(0)}%`, cls:'good'});
+  else if (r.pO < 0.42) tags.push({label:`Under 2.5 ${((1-r.pO)*100).toFixed(0)}%`, cls:'good'});
+
+  // Ambos Anotan (BTTS) — solo señal clara
+  if (r.pB > 0.55)      tags.push({label:`Ambos anotan ${(r.pB*100).toFixed(0)}%`, cls:'good'});
+  else if (r.pB < 0.40) tags.push({label:`No BTTS ${((1-r.pB)*100).toFixed(0)}%`, cls:'good'});
+
+  // Combinaciones
   if (gm['Local & Over 1.5'] > 0.40)
     tags.push({label:`${H.name.split(' ')[0]} & Over 1.5 ${(gm['Local & Over 1.5']*100).toFixed(0)}%`, cls:'good'});
   if (gm['Visitante & Over 1.5'] > 0.40)
@@ -3758,7 +4158,7 @@ function buildRec(r, H, A, evResults) {
   if (r.ick < 5)  tags.push({label:'ICK bajo — abstenerse', cls:'bad'});
   if (r.p56 > 0)  tags.push({label:'Mercado diverge', cls:'warn'});
 
-  return { primary, primaryProb, meta, tags };
+  return { primary, primaryProb, meta, tags, valuePick, topEV };
 }
 
 function renderRec(r, H, A, evResults) {
@@ -4210,6 +4610,66 @@ function showStatsModule() {
     golPanel.style.display = 'none';
   }
 }
+
+// ── DC_RHO Hidden Backtest Panel ──
+// Actívalo haciendo triple-clic en el badge de versión (v4.0) del logo.
+let _verClickCount = 0;
+let _verClickTimer = null;
+function _verClick() {
+  _verClickCount++;
+  clearTimeout(_verClickTimer);
+  _verClickTimer = setTimeout(() => { _verClickCount = 0; }, 700);
+  if (_verClickCount >= 3) {
+    _verClickCount = 0;
+    const panel = document.getElementById('_dcRhoPanel');
+    if (panel) panel.style.display = panel.style.display === 'none' ? 'flex' : 'none';
+  }
+}
+
+function _applyDcRho() {
+  const sel = document.querySelector('[name="_dcRhoSel"]:checked');
+  if (!sel) return;
+  const rhoVal = parseFloat(sel.value);
+  // Muestra comparativa para el último partido analizado
+  const out = document.getElementById('_dcRhoOut');
+  if (!out) return;
+  if (!window._lastRhoMatchData) {
+    out.textContent = 'Carga un partido primero en la pestaña Jornada.';
+    return;
+  }
+  const { lH, lA } = window._lastRhoMatchData;
+  const grid0 = buildPoissonGrid(lH, lA, 9, 0.0);
+  const gridX = buildPoissonGrid(lH, lA, 9, rhoVal);
+  const P = g => {
+    let h=0,d=0,a=0;
+    g.forEach((row,i) => row.forEach((p,j) => { if(i>j) h+=p; else if(i===j) d+=p; else a+=p; }));
+    return {h:h*100,d:d*100,a:a*100};
+  };
+  const p0 = P(grid0), pX = P(gridX);
+  out.innerHTML = `<table style="font-size:11px;font-family:var(--mono);border-collapse:collapse;width:100%">
+    <tr><th style="text-align:left;padding:3px 6px;color:var(--fg3)">ρ</th><th style="padding:3px 6px">Local</th><th style="padding:3px 6px">Empate</th><th style="padding:3px 6px">Visitante</th></tr>
+    <tr style="color:var(--fg2)"><td style="padding:3px 6px">0.00 (prod)</td><td style="padding:3px 6px">${p0.h.toFixed(1)}%</td><td style="padding:3px 6px">${p0.d.toFixed(1)}%</td><td style="padding:3px 6px">${p0.a.toFixed(1)}%</td></tr>
+    <tr style="color:var(--indigo)"><td style="padding:3px 6px">${rhoVal.toFixed(2)}</td><td style="padding:3px 6px">${pX.h.toFixed(1)}%</td><td style="padding:3px 6px">${pX.d.toFixed(1)}%</td><td style="padding:3px 6px">${pX.a.toFixed(1)}%</td></tr>
+    <tr style="color:var(--fg3)"><td style="padding:3px 6px">Δ</td><td style="padding:3px 6px">${(pX.h-p0.h>0?'+':'')+(pX.h-p0.h).toFixed(1)}%</td><td style="padding:3px 6px">${(pX.d-p0.d>0?'+':'')+(pX.d-p0.d).toFixed(1)}%</td><td style="padding:3px 6px">${(pX.a-p0.a>0?'+':'')+(pX.a-p0.a).toFixed(1)}%</td></tr>
+  </table>
+  <div style="font-size:10px;color:var(--fg3);margin-top:6px">λ ${lH.toFixed(2)} · ${lA.toFixed(2)} · último partido cargado</div>`;
+}
 </script>
+
+<!-- DC_RHO Hidden Backtest Panel -->
+<div id="_dcRhoPanel" style="display:none;position:fixed;bottom:20px;right:20px;z-index:9998;flex-direction:column;gap:10px;background:var(--bg2);border:1px solid rgba(129,140,248,.35);border-radius:14px;padding:16px 18px;width:min(320px,90vw);box-shadow:0 8px 32px rgba(0,0,0,.5);font-family:var(--sans)">
+  <div style="display:flex;justify-content:space-between;align-items:center">
+    <span style="font-size:11px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:var(--indigo)">DC_RHO Backtest</span>
+    <button onclick="document.getElementById('_dcRhoPanel').style.display='none'" style="background:none;border:none;cursor:pointer;color:var(--fg3);font-size:16px;line-height:1;padding:0 2px">×</button>
+  </div>
+  <div style="font-size:11px;color:var(--fg2)">Compara cómo cambia el modelo al ajustar la correlación Dixon-Coles. Producción siempre usa ρ=0.00.</div>
+  <div style="display:flex;gap:12px;flex-wrap:wrap">
+    <label style="font-size:12px;display:flex;align-items:center;gap:5px;cursor:pointer;color:var(--fg)"><input type="radio" name="_dcRhoSel" value="0.05"> ρ = 0.05</label>
+    <label style="font-size:12px;display:flex;align-items:center;gap:5px;cursor:pointer;color:var(--fg)"><input type="radio" name="_dcRhoSel" value="0.10"> ρ = 0.10</label>
+    <label style="font-size:12px;display:flex;align-items:center;gap:5px;cursor:pointer;color:var(--fg)"><input type="radio" name="_dcRhoSel" value="0.15"> ρ = 0.15</label>
+  </div>
+  <button onclick="_applyDcRho()" style="background:rgba(129,140,248,.12);border:1px solid rgba(129,140,248,.3);border-radius:8px;color:var(--fg);font-size:12px;padding:7px 14px;cursor:pointer;font-family:var(--sans);font-weight:600">Comparar con producción</button>
+  <div id="_dcRhoOut" style="font-size:11px;color:var(--fg2)"></div>
+</div>
 </body>
 </html>
