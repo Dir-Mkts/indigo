@@ -3455,10 +3455,13 @@ async function enrichMatchCard(idx, m, code, ds, espnOdds, oddsEvents) {
     // sobreescribir picks guardados por fetch concurrentes de otras ligas.
     // Multi-market: elige el mercado con la probabilidad más alta entre 1X2,
     // Over/Under, BTTS y combos — no siempre 1X2.
+    // Se guarda TODO pick, sin importar el ICK (incluso bajo), para poder medir
+    // el acierto real por rango de ICK en el Tracker — el filtro de calidad
+    // sigue aplicando solo al Ranking diario (umbrales ICK configurables).
     const matchId = `${ds}_${m.homeId}_${m.awayId}`; // scope externo: visible en la card HTML
     try {
       // Primera lectura: revisar si ya fue guardado (control rápido)
-      if (!getPicks().some(p => p.matchId === matchId) && r.ick >= 5.0 && !m.isCompleted) {
+      if (!getPicks().some(p => p.matchId === matchId) && !m.isCompleted) {
         // ── Elegir el mejor mercado de forma óptima ──
         // Evaluar todos los mercados disponibles y seleccionar el de mayor probabilidad
         const gm = modelProbs; // ya calculado como gridMarkets(r.grid) arriba
