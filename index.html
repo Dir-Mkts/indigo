@@ -572,6 +572,9 @@ select:focus,input:focus{border-color:rgba(129,140,248,.6);box-shadow:0 0 0 3px 
 .mc-res-w.active{background:rgba(52,211,153,.15);border-color:var(--green);color:var(--green)}
 .mc-res-l.active{background:rgba(239,68,68,.12);border-color:var(--red);color:var(--red)}
 .mc-res-p.active{background:rgba(251,191,36,.12);border-color:var(--yellow);color:var(--yellow)}
+.mc-save-status{margin-left:auto;font-size:9px;font-family:var(--mono);white-space:nowrap}
+.mc-save-ok{color:var(--green);opacity:.75}
+.mc-save-warn{color:var(--yellow)}
 .mc-zona{margin-top:8px;padding:6px 10px;border-radius:8px;border:1px solid rgba(129,140,248,.12);background:rgba(129,140,248,.04)}
 .mc-zona-lbl{display:block;font-size:8px;font-weight:700;text-transform:uppercase;letter-spacing:1.4px;color:var(--fg3);font-family:var(--mono);margin-bottom:5px}
 .mc-zona-valor{border-color:rgba(52,211,153,.18);background:rgba(52,211,153,.04)}
@@ -3528,6 +3531,26 @@ async function enrichMatchCard(idx, m, code, ds, espnOdds, oddsEvents) {
       }
     } catch(e) { console.warn('auto-save pick error', e); }
 
+    // ── Metadata de respaldo para guardado manual (✓/✗/⏳) ──
+    // Si el auto-guardado no corrió (ICK<5.0 o partido ya finalizado al cargar),
+    // esta metadata permite que setCardResult() cree el pick al momento de marcarlo,
+    // en vez de fallar en silencio cuando el pick no existía aún en localStorage.
+    try {
+      window._cardPickMeta = window._cardPickMeta || {};
+      window._cardPickMeta[matchId] = {
+        matchId,
+        date: `${ds.slice(6,8)}/${ds.slice(4,6)}`,
+        ds,
+        league: (LC[code]?.name || code).split('·')[0].trim().replace(/\s*\d{4}-\d{2,4}$/,''),
+        home: m.homeName,
+        away: m.awayName,
+        pick: rec.primary,
+        market: /Over|Under/.test(rec.primary) ? 'Over/Under' : /BTTS/.test(rec.primary) ? 'BTTS' : '1X2',
+        prob: +(rec.primaryProb * 100).toFixed(1),
+        ick: r.ick.toFixed(1)
+      };
+    } catch(e) {}
+
     // Collect picks for dynamic ranking (all dates).
     // Prioriza señales VALOR válidas; conserva el pronóstico como fallback informativo.
     const _rankPick = rec.valuePick ? `VALOR · ${rec.valuePick.market}` : rec.primary;
@@ -3641,6 +3664,7 @@ async function enrichMatchCard(idx, m, code, ds, espnOdds, oddsEvents) {
           <button class="mc-res-btn mc-res-w" onclick="event.stopPropagation();setCardResult('${matchId}',this,'win')" title="Acierto">✓</button>
           <button class="mc-res-btn mc-res-l" onclick="event.stopPropagation();setCardResult('${matchId}',this,'loss')" title="Fallo">✗</button>
           <button class="mc-res-btn mc-res-p" onclick="event.stopPropagation();setCardResult('${matchId}',this,'pending')" title="Pendiente">⏳</button>
+          <span class="mc-save-status" id="mcsave_${matchId}"></span>
         </div>
       </div>
     `;
@@ -3654,6 +3678,8 @@ async function enrichMatchCard(idx, m, code, ds, espnOdds, oddsEvents) {
         el.style.borderTop = `3px solid ${_savedRes === 'win' ? 'var(--green)' : 'var(--red)'}`;
       }
     }
+    // Indicador: ¿este pick ya está en el tracker (auto o manual) o sigue sin guardarse?
+    updateSaveStatusBadge(matchId);
     // Animate ICK badge counting up
     const ickBadgeEl = el.querySelector('.mc-ick-badge');
     animateICK(ickBadgeEl, r.ick, ickColor);
@@ -3716,6 +3742,25 @@ function initIckSliders() {
 }
 
 // ── Marcar resultado desde la card de jornada ──
+// Indicador visual: ¿el pick de esta card ya está guardado en el tracker
+// (auto o manual) o sigue sin guardarse? Para que el auto-guardado siga
+// siendo lo normal, y el guardado manual sea un respaldo cuando se detecte
+// que un partido no se guardó solo.
+function updateSaveStatusBadge(matchId) {
+  const badge = document.getElementById(`mcsave_${matchId}`);
+  if (!badge) return;
+  const saved = getPicks().some(p => p.matchId === matchId);
+  if (saved) {
+    badge.textContent = '🔒 guardado';
+    badge.className = 'mc-save-status mc-save-ok';
+    badge.title = 'Este pick ya está en el Tracker';
+  } else {
+    badge.textContent = '⚠ sin guardar · toca ⏳';
+    badge.className = 'mc-save-status mc-save-warn';
+    badge.title = 'El auto-guardado no registró este partido todavía — toca ⏳ para guardarlo manualmente';
+  }
+}
+
 function setCardResult(matchId, btn, result) {
   // Actualizar en localStorage
   const picks = getPicks();
@@ -3724,6 +3769,19 @@ function setCardResult(matchId, btn, result) {
     picks[idx].result = result;
     setPicks(picks);
     renderTracker(); // sincroniza stats
+  } else {
+    // El pick no existía (auto-guardado lo omitió: ICK<5.0 o partido ya finalizado
+    // al momento de cargar la card). Lo creamos ahora con la metadata de la card,
+    // para que el marcado manual nunca se pierda en silencio.
+    const meta = window._cardPickMeta && window._cardPickMeta[matchId];
+    if (meta) {
+      const freshPicks = getPicks();
+      if (!freshPicks.some(p => p.matchId === matchId)) {
+        freshPicks.unshift({ id: Date.now() + Math.random(), ...meta, result, auto: false });
+        setPicks(freshPicks);
+        renderTracker();
+      }
+    }
   }
   // Feedback visual en la card
   const row = btn.closest('.mc-result-row');
@@ -3742,6 +3800,7 @@ function setCardResult(matchId, btn, result) {
     else if (ickRaw)           card.style.borderTop = `3px solid ${ickRaw}`;
   }
   showToast(result === 'win' ? '✓ Acierto registrado' : result === 'loss' ? '✗ Fallo registrado' : '⏳ Pendiente', 2500);
+  updateSaveStatusBadge(matchId);
 }
 
 // ── Live-match alert polling ──
