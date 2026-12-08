@@ -566,13 +566,13 @@ select:focus,input:focus{border-color:rgba(129,140,248,.6);box-shadow:0 0 0 3px 
 #ickConfigPanel summary::-webkit-details-marker{display:none}
 #ickConfigPanel[open] summary span:first-child{transform:rotate(90deg)}
 /* ── Botones resultado en card de jornada ── */
-.mc-result-row{display:flex;align-items:center;margin-top:10px;padding-top:8px;border-top:1px solid var(--border);gap:5px}
+.mc-result-row{display:flex;align-items:center;flex-wrap:wrap;row-gap:4px;margin-top:10px;padding-top:8px;border-top:1px solid var(--border);gap:5px}
 .mc-res-btn{background:var(--bg3);border:1px solid var(--border2);border-radius:6px;color:var(--fg3);font-size:11px;padding:4px 10px;cursor:pointer;font-family:var(--sans);transition:all .15s;line-height:1}
 .mc-res-btn:hover{border-color:var(--accent);color:var(--fg)}
 .mc-res-w.active{background:rgba(52,211,153,.15);border-color:var(--green);color:var(--green)}
 .mc-res-l.active{background:rgba(239,68,68,.12);border-color:var(--red);color:var(--red)}
 .mc-res-p.active{background:rgba(251,191,36,.12);border-color:var(--yellow);color:var(--yellow)}
-.mc-save-status{margin-left:auto;font-size:9px;font-family:var(--mono);white-space:nowrap}
+.mc-save-status{margin-left:auto;font-size:13px;line-height:1;white-space:nowrap;cursor:help}
 .mc-save-ok{color:var(--green);opacity:.75}
 .mc-save-warn{color:var(--yellow)}
 .mc-zona{margin-top:8px;padding:6px 10px;border-radius:8px;border:1px solid rgba(129,140,248,.12);background:rgba(129,140,248,.04)}
@@ -1476,6 +1476,26 @@ function calculateEV(modelProbs, realOdds) {
   return evs;
 }
 
+// ── Cuota (momio decimal) del pick elegido · para ROI real en el Tracker ──
+// Solo existe cuota real cuando el pick cae exactamente en un resultado de
+// h2h (Local/Empate/Visitante) o en la línea de totals (Over/Under) que
+// vino de The Odds API. Doble chance (1X/X2), BTTS y combos no tienen
+// momio directo del mercado, así que devuelven null — el Tracker los
+// cuenta aparte, sin forzar un ROI inventado.
+function getOddsForPick(pickLabel, market, realOdds, m) {
+  if (!realOdds) return null;
+  if (market === '1X2' && realOdds.h2h) {
+    if (pickLabel === `${m.homeName} gana` || pickLabel === 'Home') return realOdds.h2h.home;
+    if (pickLabel === 'Empate' || pickLabel === 'Draw')             return realOdds.h2h.draw;
+    if (pickLabel === `${m.awayName} gana` || pickLabel === 'Away') return realOdds.h2h.away;
+  }
+  if (market === 'Over/Under' && realOdds.totals) {
+    if (/^Over/.test(pickLabel))  return realOdds.totals.over;
+    if (/^Under/.test(pickLabel)) return realOdds.totals.under;
+  }
+  return null;
+}
+
 // Format EV results as HTML for card display
 function formatEVBadges(evResults, ick = 0, marketDiverges = false) {
   if (!evResults || !evResults.length) return '';
@@ -1982,7 +2002,18 @@ function model(code, H, A, neutral, flags, odds) {
   // Backtest muestra: ICK 7.0-7.9 = ROI +4.9%, ICK 8+ = Acc 60.1%, ICK <5 = Acc 38.1%.
   const probs1x2 = [pW,pD,pL].sort((a,b)=>b-a);
   const margin = probs1x2[0] - probs1x2[1];
-  let base = 3.0 + margin * 14.0; // margin=0→3, margin=0.5→10
+  // ── Margen Over/Under · fix calibración ICK para mercado O/U (2026-12-08) ──
+  // Antes el ICK se calculaba SOLO con el margen 1X2, aunque el pick recomendado
+  // fuera Over/Under. Resultado: partidos con un favorito 1X2 claro pero un
+  // Over/Under parejo (ej. 58-68%) recibían ICK=10 inmerecido — el backtest de
+  // 16 días mostró Over/Under con ICK≥9 acertando solo 57.1% (vs 72.2% en 1X2
+  // con el mismo ICK). El margen O/U real sí predice el acierto cuando se mide
+  // directamente: 0-0.3→64.3%, 0.3-0.5→75.0%, 0.5-0.65→76.5%, 0.65-0.8→74.1%,
+  // 0.8-1.0→80.8% (92 picks). El ICK ahora toma el mejor margen disponible del
+  // partido, 1X2 u Over/Under, sin tocar las probabilidades pW/pD/pL/pO en sí.
+  const marginOU = Math.abs(pO - 0.5) * 2; // 0 = O/U parejo, 1 = certeza total
+  const marginEff = Math.max(margin, marginOU);
+  let base = 3.0 + marginEff * 14.0; // margin=0→3, margin=0.5→10
   if(ho&&!p56)base+=0.3;
   const pd=flags.includes('pocos_datos')?-0.8:0;
   const pc=(flags.includes('lesion')||flags.includes('rotacion')||flags.includes('suspension'))?-0.5:0;
@@ -2297,6 +2328,60 @@ function renderTracker(){
     : brierSkill > 0 ? 'var(--yellow)'
     : 'var(--red)';
 
+  // ── Tendencia: últimos 7 días vs 7 días previos · v4.0 ──
+  // Automatiza la comparación que antes había que hacer exportando el JSON y
+  // pidiendo un análisis aparte — así se ve la deriva de calibración sin salir
+  // de la app. Usa p.ds (YYYYMMDD) para ubicar cada pick en el calendario real,
+  // no en el orden de guardado.
+  const trendHtml = (() => {
+    const parseDs = ds => { const s = String(ds); return new Date(+s.slice(0,4), +s.slice(4,6)-1, +s.slice(6,8)); };
+    const withDs = decided.filter(p => p.ds && /^\d{8}$/.test(String(p.ds)) && p.prob != null && !isNaN(parseFloat(p.prob)));
+    if (withDs.length < 10) return '';
+    const today0 = new Date(); today0.setHours(0,0,0,0);
+    const d7 = new Date(today0); d7.setDate(d7.getDate()-7);
+    const d14 = new Date(today0); d14.setDate(d14.getDate()-14);
+    const recent = withDs.filter(p => parseDs(p.ds) >= d7);
+    const prior  = withDs.filter(p => { const dt = parseDs(p.ds); return dt >= d14 && dt < d7; });
+    const statsOf = grp => {
+      if (!grp.length) return null;
+      const w = grp.filter(p=>p.result==='win').length;
+      const rate = Math.round(w/grp.length*100);
+      const bs = grp.reduce((s,p)=>s+Math.pow(parseFloat(p.prob)/100-(p.result==='win'?1:0),2),0)/grp.length;
+      return { n: grp.length, rate, bs };
+    };
+    const sRecent = statsOf(recent), sPrior = statsOf(prior);
+    if (!sRecent && !sPrior) return '';
+    const col = (v, base) => v === null ? 'var(--fg3)' : base;
+    const arrow = (a,b,higherIsBetter=true) => {
+      if (a===null||b===null) return '';
+      const diff = a-b;
+      if (Math.abs(diff) < (higherIsBetter?1:0.01)) return '<span style="color:var(--fg3)">→</span>';
+      const good = higherIsBetter ? diff>0 : diff<0;
+      return good ? '<span style="color:var(--green)">▲ mejoró</span>' : '<span style="color:var(--red)">▼ empeoró</span>';
+    };
+    const tile = (label, s) => s ? `
+      <div class="ts" style="flex:1;min-width:120px">
+        <div class="ts-v" style="font-size:16px">${s.rate}%</div>
+        <div class="ts-l">${label} (n=${s.n})</div>
+        <div style="font-size:9px;color:var(--fg3);margin-top:2px;font-family:var(--mono)">Brier ${s.bs.toFixed(3)}</div>
+      </div>` : `
+      <div class="ts" style="flex:1;min-width:120px">
+        <div class="ts-v" style="color:var(--fg3)">—</div>
+        <div class="ts-l">${label}</div>
+        <div style="font-size:9px;color:var(--fg3);margin-top:2px">sin datos</div>
+      </div>`;
+    return `
+    <div style="margin-top:14px;padding-top:14px;border-top:1px solid var(--border)">
+      <div style="font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:1.5px;color:var(--fg3);margin-bottom:10px">Tendencia · deriva de calibración</div>
+      <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center">
+        ${tile('7 días previos', sPrior)}
+        <div style="font-size:14px">${arrow(sRecent?.rate ?? null, sPrior?.rate ?? null, true)}</div>
+        ${tile('Últimos 7 días', sRecent)}
+      </div>
+      <div style="font-size:8px;color:var(--fg3);margin-top:8px;line-height:1.5">Compara % de acierto y Brier Score de la última semana calendario contra la semana previa — detecta si el modelo se está descalibrando sin tener que exportar y revisar manualmente.</div>
+    </div>`;
+  })();
+
   // ── Racha actual (current streak) ──
   const decidedByDate = [...picks].filter(p=>p.result!=='pending').sort((a,b)=>(a.ds||a.date||'').localeCompare(b.ds||b.date||''));
   let streakLen=0, streakType='';
@@ -2482,6 +2567,72 @@ function renderTracker(){
       </div>` : '';
   })();
 
+  // ── ROI real · v4.0 ──
+  // Simula apostar 1 unidad fija por pick usando la cuota real guardada (The Odds API).
+  // Ganancia = cuota-1 si acierta, -1 si falla. Solo cuenta picks con cuota registrada
+  // (1X2 directo y Over/Under en la línea real) — doble chance, BTTS y combos no tienen
+  // momio de mercado capturado, así que se excluyen del ROI en vez de inventarles una cuota.
+  const roiPicks = decided.filter(p => p.odds != null && !isNaN(parseFloat(p.odds)) && parseFloat(p.odds) > 1);
+  let roiPct = null, roiProfit = null;
+  if (roiPicks.length) {
+    roiProfit = roiPicks.reduce((sum, p) => {
+      const o = parseFloat(p.odds);
+      return sum + (p.result === 'win' ? (o - 1) : -1);
+    }, 0);
+    roiPct = (roiProfit / roiPicks.length) * 100;
+  }
+  const roiColor = roiPct === null ? 'var(--fg3)' : roiPct > 0 ? 'var(--green)' : roiPct > -5 ? 'var(--yellow)' : 'var(--red)';
+  const roiHtml = `
+    <div style="margin-top:14px;padding-top:14px;border-top:1px solid var(--border)">
+      <div style="font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:1.5px;color:var(--fg3);margin-bottom:10px">ROI real (cuota de mercado)</div>
+      ${roiPct !== null ? `
+      <div style="display:flex;gap:12px;flex-wrap:wrap">
+        <div class="ts" style="flex:1;min-width:90px">
+          <div class="ts-v" style="color:${roiColor}">${roiPct >= 0 ? '+' : ''}${roiPct.toFixed(1)}%</div>
+          <div class="ts-l">ROI</div>
+          <div style="font-size:8px;color:var(--fg3);margin-top:2px">${roiPct > 0 ? '✓ Rentable' : roiPct > -5 ? '~ Cerca del punto de equilibrio' : '✗ Pérdida'}</div>
+        </div>
+        <div class="ts" style="flex:1;min-width:90px">
+          <div class="ts-v" style="color:${roiColor}">${roiProfit >= 0 ? '+' : ''}${roiProfit.toFixed(2)}u</div>
+          <div class="ts-l">Unidades netas</div>
+          <div style="font-size:8px;color:var(--fg3);margin-top:2px">Apostando 1u fija por pick</div>
+        </div>
+        <div class="ts" style="flex:1;min-width:90px">
+          <div class="ts-v" style="color:var(--fg3);font-size:18px">${roiPicks.length}<span style="font-size:11px;color:var(--fg3)">/${decided.length}</span></div>
+          <div class="ts-l">Con cuota registrada</div>
+          <div style="font-size:8px;color:var(--fg3);margin-top:2px">${roiPicks.length >= 30 ? '✓ Significativa' : '~ Crecer muestra'}</div>
+        </div>
+      </div>` : `<div style="font-size:10px;color:var(--fg3)">Aún no hay picks con cuota de mercado registrada. Los nuevos picks guardados a partir de ahora ya la incluyen cuando hay momios reales disponibles.</div>`}
+      <div style="font-size:8px;color:var(--fg3);margin-top:8px;line-height:1.5">ROI = ganancia neta ÷ picks apostados, 1 unidad fija por pick · solo incluye picks con cuota real de 1X2 u Over/Under — doble chance, BTTS y combos no tienen momio de mercado capturado todavía</div>
+      ${(() => {
+        // ── ROI desglosado por mercado y por liga ──
+        // Mismo criterio que el ROI general: solo picks con cuota real registrada.
+        // Útil para la futura recalibración por liga/mercado sin exportar nada a mano.
+        if (roiPicks.length < 5) return '';
+        const roiRow = (label, grp) => {
+          if (!grp.length) return '';
+          const profit = grp.reduce((s,p)=>s+(p.result==='win'?(parseFloat(p.odds)-1):-1),0);
+          const pct = (profit/grp.length)*100;
+          const rc = pct > 0 ? 'var(--green)' : pct > -5 ? 'var(--yellow)' : 'var(--red)';
+          return `<div style="display:flex;align-items:center;gap:8px;font-size:10px">
+            <span style="min-width:90px;color:var(--fg2);font-weight:600;font-family:var(--cond);letter-spacing:.02em">${label}</span>
+            <span style="color:var(--fg3);font-family:var(--mono)">n=${grp.length}</span>
+            <span style="font-family:var(--mono);font-weight:800;color:${rc};margin-left:auto">${pct>=0?'+':''}${pct.toFixed(1)}%</span>
+          </div>`;
+        };
+        const byMkt = ['1X2','Over/Under'].map(m => roiRow(m, roiPicks.filter(p=>p.market===m))).filter(Boolean);
+        const normLiga2 = s => (s||'').replace(/\s*\d{4}-\d{2,4}$/,'').trim();
+        const ligasRoi = [...new Set(roiPicks.map(p=>normLiga2(p.league)).filter(Boolean))];
+        const byLiga = ligasRoi.map(lg => roiRow(lg, roiPicks.filter(p=>normLiga2(p.league)===lg)))
+          .filter(Boolean);
+        if (!byMkt.length && !byLiga.length) return '';
+        return `<div style="margin-top:12px;padding-top:12px;border-top:1px solid var(--border2);display:flex;flex-direction:column;gap:10px">
+          ${byMkt.length ? `<div><div style="font-size:8px;font-weight:700;text-transform:uppercase;letter-spacing:1.2px;color:var(--fg3);margin-bottom:6px">ROI por mercado</div><div style="display:flex;flex-direction:column;gap:5px">${byMkt.join('')}</div></div>` : ''}
+          ${byLiga.length ? `<div><div style="font-size:8px;font-weight:700;text-transform:uppercase;letter-spacing:1.2px;color:var(--fg3);margin-bottom:6px">ROI por liga</div><div style="display:flex;flex-direction:column;gap:5px">${byLiga.join('')}</div></div>` : ''}
+        </div>`;
+      })()}
+    </div>`;
+
   // Brier score HTML tile
   const brierHtml = brierScore !== null ? `
     <div style="margin-top:14px;padding-top:14px;border-top:1px solid var(--border)">
@@ -2524,7 +2675,7 @@ function renderTracker(){
       <div class="ts-l">% Acierto</div>
       ${streakLabel ? `<div class="ts-streak">${streakLabel}</div>` : ''}
     </div>
-  ` + sparkHtml + ickHtml + mktHtml + mktIckHtml + ligaHtml + brierHtml;
+  ` + trendHtml + sparkHtml + ickHtml + mktHtml + mktIckHtml + ligaHtml + brierHtml + roiHtml;
 
   // Populate liga filter dropdown
   const normLigaFilter = s => (s||'').replace(/\s*\d{4}-\d{2,4}$/,'').trim();
@@ -2560,12 +2711,21 @@ function renderTracker(){
     const ickVal = parseFloat(p.ick);
     const ickColor = ickVal>=7.5?'var(--green)':ickVal>=6.0?'var(--yellow)':'var(--fg3)';
     const ickLabel = p.ick ? `<span style="font-size:9px;font-family:var(--mono);color:${ickColor};font-weight:700">ICK ${p.ick}</span>` : '';
-    const autoLabel = p.auto ? `<span style="font-size:8px;font-weight:800;letter-spacing:.08em;color:var(--indigo);background:rgba(129,140,248,.1);border:1px solid rgba(129,140,248,.25);border-radius:3px;padding:1px 4px">AUTO</span>` : '';
+    // p.auto === false es explícito: solo lo setea setCardResult() al crear un pick manual
+    // (ver respaldo de guardado manual). Un pick viejo sin el campo `auto` no se marca como
+    // MANUAL para no etiquetar de más datos de antes de que existiera esta distinción.
+    const autoLabel = p.auto ? `<span style="font-size:8px;font-weight:800;letter-spacing:.08em;color:var(--indigo);background:rgba(129,140,248,.1);border:1px solid rgba(129,140,248,.25);border-radius:3px;padding:1px 4px">AUTO</span>`
+      : p.auto === false ? `<span style="font-size:8px;font-weight:800;letter-spacing:.08em;color:var(--yellow);background:rgba(251,191,36,.1);border:1px solid rgba(251,191,36,.25);border-radius:3px;padding:1px 4px" title="Guardado manualmente porque el auto-guardado no lo capturó">MANUAL</span>` : '';
+    // Cuota de mercado del pick (si se capturó) · ver getOddsForPick()
+    // Se guarda en decimal (para el cálculo de ROI) y se muestra en formato americano.
+    const oddsVal = p.odds != null && !isNaN(parseFloat(p.odds)) ? parseFloat(p.odds) : null;
+    const oddsAm = oddsVal ? decToAmerican(oddsVal) : null;
+    const oddsLabel = oddsAm != null ? `<span style="font-size:9px;font-family:var(--mono);color:var(--blue);font-weight:700" title="Cuota de mercado usada para el ROI (decimal ${oddsVal.toFixed(2)})">${oddsAm > 0 ? '+' : ''}${oddsAm}</span>` : '';
     const resultStyle = p.result==='win' ? 'border-left:3px solid var(--green)' : p.result==='loss' ? 'border-left:3px solid var(--red)' : '';
     return`<div class="pk-item" style="${resultStyle}">
       <div class="pk-match">
         <div class="pk-match-name">${p.home} vs ${p.away}</div>
-        <div class="pk-match-meta" style="display:flex;flex-wrap:wrap;gap:5px;align-items:center;margin-top:3px">${p.date} · ${p.league} ${mktLabel} ${ickLabel} ${autoLabel}</div>
+        <div class="pk-match-meta" style="display:flex;flex-wrap:wrap;gap:5px;align-items:center;margin-top:3px">${p.date} · ${p.league} ${mktLabel} ${ickLabel} ${oddsLabel} ${autoLabel}</div>
       </div>
       <div class="pk-pick">${p.pick}</div>
       <div class="pk-prob">${p.prob}%</div>
@@ -3389,6 +3549,12 @@ function americanToDec(v) {
   if (isNaN(n)) return null;
   return n > 0 ? (n/100)+1 : (100/Math.abs(n))+1;
 }
+// Decimal → americano (moneyline), para mostrar cuotas en el formato que pidió Alexis.
+function decToAmerican(dec) {
+  if (!dec || dec <= 1) return null;
+  const am = dec >= 2 ? (dec - 1) * 100 : -100 / (dec - 1);
+  return Math.round(am);
+}
 // EV badge HTML given prob (0-1) and decimal cuota
 function evBadge(prob, dec) {
   if (!dec || dec < 1.01) return '';
@@ -3497,7 +3663,8 @@ async function enrichMatchCard(idx, m, code, ds, espnOdds, oddsEvents) {
             pick: rec.valuePick.market,
             prob: rec.valuePick.prob,
             market: /Over|Under/.test(rec.valuePick.market) ? 'Over/Under'
-                  : /BTTS/.test(rec.valuePick.market) ? 'BTTS' : '1X2'
+                  : /BTTS/.test(rec.valuePick.market) ? 'BTTS' : '1X2',
+            odds: rec.valuePick.odds // ya viene calculado contra momio real (calculateEV)
           };
         } else {
           // Filtrar candidatos que superan el umbral mínimo de su mercado
@@ -3507,6 +3674,8 @@ async function enrichMatchCard(idx, m, code, ds, espnOdds, oddsEvents) {
             ? validCandidates.reduce((a, b) => b.prob > a.prob ? b : a)
             : candidates.reduce((a, b) => b.prob > a.prob ? b : a); // fallback: el más probable
         }
+        // ── Cuota del pick · para ROI real en el Tracker (ver getOddsForPick) ──
+        const pickOdds = bestCandidate.odds ?? getOddsForPick(bestCandidate.pick, bestCandidate.market, realOdds, m);
         const autoPick = {
           id: Date.now() + Math.random(),
           matchId,
@@ -3519,6 +3688,7 @@ async function enrichMatchCard(idx, m, code, ds, espnOdds, oddsEvents) {
           market: bestCandidate.market,
           prob: +(bestCandidate.prob * 100).toFixed(1),
           ick: r.ick.toFixed(1),
+          odds: pickOdds || null,
           result: 'pending',
           auto: true
         };
@@ -3540,6 +3710,7 @@ async function enrichMatchCard(idx, m, code, ds, espnOdds, oddsEvents) {
     // en vez de fallar en silencio cuando el pick no existía aún en localStorage.
     try {
       window._cardPickMeta = window._cardPickMeta || {};
+      const _metaMarket = /Over|Under/.test(rec.primary) ? 'Over/Under' : /BTTS/.test(rec.primary) ? 'BTTS' : '1X2';
       window._cardPickMeta[matchId] = {
         matchId,
         date: `${ds.slice(6,8)}/${ds.slice(4,6)}`,
@@ -3548,10 +3719,20 @@ async function enrichMatchCard(idx, m, code, ds, espnOdds, oddsEvents) {
         home: m.homeName,
         away: m.awayName,
         pick: rec.primary,
-        market: /Over|Under/.test(rec.primary) ? 'Over/Under' : /BTTS/.test(rec.primary) ? 'BTTS' : '1X2',
+        market: _metaMarket,
         prob: +(rec.primaryProb * 100).toFixed(1),
-        ick: r.ick.toFixed(1)
+        ick: r.ick.toFixed(1),
+        odds: rec.valuePick?.odds ?? getOddsForPick(rec.primary, _metaMarket, realOdds, m) ?? null
       };
+    } catch(e) {}
+
+    // Cuota del pick principal mostrado en la card, en formato americano (ver decToAmerican)
+    // — scope externo para que esté disponible en el template de la card más abajo.
+    let cardOddsAm = null;
+    try {
+      const _mMkt = /Over|Under/.test(rec.primary) ? 'Over/Under' : /BTTS/.test(rec.primary) ? 'BTTS' : '1X2';
+      const _mOdds = rec.valuePick?.odds ?? getOddsForPick(rec.primary, _mMkt, realOdds, m);
+      cardOddsAm = _mOdds ? decToAmerican(_mOdds) : null;
     } catch(e) {}
 
     // Collect picks for dynamic ranking (all dates).
@@ -3649,7 +3830,7 @@ async function enrichMatchCard(idx, m, code, ds, espnOdds, oddsEvents) {
             </div>
           </div>
           <div class="mc-pick-divider"></div>
-          <div class="mc-pick-lambda">λ&nbsp;${r.lH.toFixed(2)}·${r.lA.toFixed(2)} ${mixedWarn}</div>
+          <div class="mc-pick-lambda">λ&nbsp;${r.lH.toFixed(2)}·${r.lA.toFixed(2)} ${mixedWarn}${cardOddsAm != null ? ` · <span style="color:var(--blue);font-weight:700">${cardOddsAm > 0 ? '+' : ''}${cardOddsAm}</span>` : ''}</div>
         </div>
         <div class="mc-score-row" title="Marcador más frecuente dentro del escenario pronosticado">
           <span class="mc-score-lbl">Escenario más probable</span>
@@ -3752,15 +3933,17 @@ function initIckSliders() {
 function updateSaveStatusBadge(matchId) {
   const badge = document.getElementById(`mcsave_${matchId}`);
   if (!badge) return;
+  // Icono compacto en vez de texto completo — el detalle vive en el title (tooltip),
+  // para no competir visualmente con los botones de resultado en la card.
   const saved = getPicks().some(p => p.matchId === matchId);
   if (saved) {
-    badge.textContent = '🔒 guardado';
+    badge.textContent = '🔒';
     badge.className = 'mc-save-status mc-save-ok';
-    badge.title = 'Este pick ya está en el Tracker';
+    badge.title = 'Guardado · este pick ya está en el Tracker';
   } else {
-    badge.textContent = '⚠ sin guardar · toca ⏳';
+    badge.textContent = '⚠';
     badge.className = 'mc-save-status mc-save-warn';
-    badge.title = 'El auto-guardado no registró este partido todavía — toca ⏳ para guardarlo manualmente';
+    badge.title = 'Sin guardar · el auto-guardado no registró este partido todavía, toca ⏳ para guardarlo manualmente';
   }
 }
 
