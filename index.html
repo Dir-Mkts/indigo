@@ -553,6 +553,8 @@ select:focus,input:focus{border-color:rgba(129,140,248,.6);box-shadow:0 0 0 3px 
 .mc-pick-lambda{font-size:9px;color:var(--fg3);font-family:var(--mono);opacity:.7;display:flex;align-items:center;gap:6px}
 
 /* Resultado probable */
+.mc-ctx{font-size:11px;line-height:1.45;color:var(--fg3);margin:0 0 9px;padding:0 2px}.mc-ctx b{color:var(--fg2,var(--fg3));font-weight:600}
+.ana-ctx{margin-top:12px;padding-top:10px;border-top:1px dashed var(--border);font-size:12.5px;line-height:1.55;color:var(--fg2,var(--fg3))}.ana-ctx:empty{display:none}.ana-ctx-lbl{font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--fg3);margin-bottom:4px}.ana-ctx-team{margin-bottom:3px}.ana-ctx-team b{color:var(--fg)}.ana-ctx-note{font-size:10.5px;color:var(--fg3);margin-top:5px}
 .mc-score-row{display:flex;align-items:center;gap:8px;padding:7px 10px;background:rgba(129,140,248,.05);border:1px solid rgba(129,140,248,.14);border-radius:8px;margin-bottom:9px}
 .mc-score-lbl{font-size:8px;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:var(--fg3);font-family:var(--mono);flex-shrink:0;white-space:nowrap}
 .mc-score-val{font-family:var(--mono);font-size:18px;font-weight:800;line-height:1;letter-spacing:.05em;font-variant-numeric:tabular-nums;flex-shrink:0}
@@ -757,7 +759,7 @@ select:focus,input:focus{border-color:rgba(129,140,248,.6);box-shadow:0 0 0 3px 
   </div>
   <div style="background:var(--bg3);border:1px solid var(--border2);border-radius:14px;padding:28px 32px;width:100%;max-width:320px;display:flex;flex-direction:column;gap:14px">
     <div style="font-size:13px;font-weight:600;color:var(--fg2);text-align:center">Ingresa tu clave de licencia</div>
-    <input id="accessInput" type="password" placeholder="INDIGO-XXXX-XXXX-XXXX" maxlength="40"
+    <input id="accessInput" type="password" placeholder="Tu clave de licencia" maxlength="48"
       style="background:var(--bg4);border:1px solid var(--border2);border-radius:8px;padding:10px 14px;font-size:13px;font-family:var(--mono);color:var(--fg);text-align:center;letter-spacing:.1em;outline:none;width:100%;box-sizing:border-box"
       onkeydown="if(event.key==='Enter')checkAccess()"
       oninput="document.getElementById('accessErr').style.display='none'"
@@ -768,6 +770,45 @@ select:focus,input:focus{border-color:rgba(129,140,248,.6);box-shadow:0 0 0 3px 
   <div style="font-size:10px;color:var(--fg3)">ÍNDIGO v4.0 · Acceso restringido</div>
 </div>
 <script>
+// ── Servidor propio (Cloudflare Worker) — ver servidor/PLAN.md ──
+// Con API_BASE definido: ESPN y cuotas pasan por el Worker (la clave de The Odds API y el secreto de
+// licencias viven solo allí) y las licencias son las nuevas IND3-… validadas en el servidor.
+// Con API_BASE vacío: funciona como antes (modo heredado) hasta que el Worker esté desplegado.
+const API_BASE = 'https://indigo-api.aa-events23.workers.dev';              // p. ej. 'https://indigo-api.TU-CUENTA.workers.dev' (sin barra final)
+const LEGACY_LICENSE_UNTIL = '2026-12-25';  // última fecha (incluida) en que aún valen claves INDIGO-… antiguas; después, solo IND3-… ('' = nunca)
+const LICENSE_STORE = 'indigo_license_v2';
+
+function _licenseKey() {
+  try { return (JSON.parse(localStorage.getItem(LICENSE_STORE) || 'null') || {}).key || ''; } catch(e) { return ''; }
+}
+function _isV3Key(k) { return /^IND3-/i.test(String(k || '').trim()); }
+function _useApi() { return !!API_BASE && _isV3Key(_licenseKey()); } // clave antigua (gracia) → vía anterior, sin Worker
+function _legacyAllowed() {
+  if (!API_BASE) return true;
+  return !!LEGACY_LICENSE_UNTIL && new Date().toISOString().slice(0, 10) <= LEGACY_LICENSE_UNTIL;
+}
+function _showGate(msg) {
+  try { localStorage.removeItem(LICENSE_STORE); } catch(e) {}
+  const gate = document.getElementById('accessGate'); if (!gate) return;
+  gate.style.display = 'flex'; document.body.style.overflow = 'hidden';
+  if (msg) { const e = document.getElementById('accessErr'); if (e) { e.textContent = msg; e.style.display = 'block'; } }
+}
+// Valida una clave. v3 → servidor; heredada → local (solo mientras se permita). Devuelve {valid, reason?, daysLeft?, expDate?, offline?}
+async function validateAny(key) {
+  key = String(key || '').trim();
+  if (_isV3Key(key)) {
+    if (!API_BASE) return { valid: false, reason: 'Este acceso aún no admite claves nuevas' };
+    try {
+      const r = await fetch(API_BASE + '/license/check', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key }) });
+      if (!r.ok) return { valid: false, reason: 'Servidor no disponible (' + r.status + ')', offline: true };
+      const j = await r.json();
+      return j.valid ? j : { valid: false, reason: ({ expirada: 'Licencia expirada', revocada: 'Licencia revocada' })[j.reason] || 'Clave incorrecta' };
+    } catch (e) { return { valid: false, reason: 'No se pudo contactar al servidor', offline: true }; }
+  }
+  if (!_legacyAllowed()) return { valid: false, reason: 'Las claves antiguas ya no son válidas: solicita una nueva' };
+  return validateLicense(key);
+}
+
 // ── Sistema de licencias ÍNDIGO ──
 // Las claves tienen formato: INDIGO-{BASE36_EXPIRY}-{BASE36_HASH}
 // Expiry = días desde 2024-01-01 en base36
@@ -834,10 +875,18 @@ function generateLicense(daysFromNow) {
 
 // ── Validación en carga ──
 (function(){
-  const K = 'indigo_license_v2';
+  const K = LICENSE_STORE;
   try {
     const stored = JSON.parse(localStorage.getItem(K) || 'null');
-    if (stored) {
+    if (stored && _isV3Key(stored.key) && API_BASE) {
+      // Acceso inmediato; el servidor decide en segundo plano (y en cada petición de datos).
+      validateAny(stored.key).then(r => {
+        if (r.valid && r.daysLeft < 14) window._licenseWarning = `Licencia expira en ${r.daysLeft} días (${r.expDate})`;
+        if (!r.valid && !r.offline) _showGate(r.reason + '. Ingresa una clave vigente.');
+      });
+      return;
+    }
+    if (stored && !_isV3Key(stored.key) && _legacyAllowed()) {
       const result = validateLicense(stored.key);
       if (result.valid) {
         // Mostrar días restantes en header si quedan < 14
@@ -854,11 +903,11 @@ function generateLicense(daysFromNow) {
   document.body.style.overflow = 'hidden';
 })();
 
-function checkAccess() {
+async function checkAccess() {
   const v = document.getElementById('accessInput').value.trim();
-  const result = validateLicense(v);
+  const result = await validateAny(v);
   if (result.valid) {
-    try { localStorage.setItem('indigo_license_v2', JSON.stringify({ key: v })); } catch(e) {}
+    try { localStorage.setItem(LICENSE_STORE, JSON.stringify({ key: v })); } catch(e) {}
     document.getElementById('accessGate').style.display = 'none';
     document.body.style.overflow = '';
     if (result.daysLeft < 14) {
@@ -925,7 +974,7 @@ function checkAccess() {
     <div>
       <div class="jornada-kicker">ÍNDIGO · Selección del día</div>
       <h1 class="jornada-title">Jornada de hoy</h1>
-      <p class="jornada-sub">Primero ve el pronóstico del modelo. Solo toma una apuesta cuando aparezca <strong style="color:var(--green)">VALOR</strong> y la cuota esté validada.</p>
+      <p class="jornada-sub">Con cuotas disponibles, la probabilidad mostrada es la del <strong style="color:var(--green)">mercado</strong> (sin margen) y el modelo propio queda como comparación; sin cuotas, es la del modelo. Ninguna cifra garantiza un resultado.</p>
     </div>
     <div class="jornada-facts">
       <div class="jornada-fact"><b id="jornadaFactDate">—</b><span>Fecha</span></div>
@@ -973,7 +1022,7 @@ function checkAccess() {
         <span style="font-size:9px;opacity:.6">▶</span> Umbrales ICK del ranking
       </summary>
       <div style="margin-top:10px;padding:12px 14px;background:var(--bg2);border:1px solid var(--border);border-radius:10px;display:flex;flex-direction:column;gap:11px">
-        <div style="font-size:9px;color:var(--fg3);font-family:var(--mono);line-height:1.5">Ajusta los umbrales mínimos de ICK por tipo de mercado. Los defaults provienen del backtest (4,012 partidos). Un umbral más alto filtra más; más bajo incluye más picks.</div>
+        <div style="font-size:9px;color:var(--fg3);font-family:var(--mono);line-height:1.5">Ajusta los umbrales mínimos de ICK por tipo de mercado. Los defaults se validaron con backtest walk-forward (5 ligas, 2022-26): con el modelo actual, los pronósticos 1X2 con ICK ≥ 6 aciertan ~59% (55% de los partidos) y con ICK ≥ 8 ~67% (21%). Un umbral más alto filtra más; más bajo incluye más picks.</div>
         <div style="display:flex;flex-direction:column;gap:8px">
           <!-- Umbral base 1X2 -->
           <div style="display:grid;grid-template-columns:120px 1fr 36px;align-items:center;gap:10px">
@@ -1058,8 +1107,8 @@ function checkAccess() {
 
   <div class="slbl">Forma Reciente — Ventana</div>
   <div class="window-row">
-    <button class="wbtn active" id="w5" onclick="setW(5)">Últimos 5</button>
     <button class="wbtn" id="w10" onclick="setW(10)">Últimos 10</button>
+    <button class="wbtn active" id="w20" onclick="setW(20)">Últimos 20</button>
   </div>
 
   <div class="fc-grid">
@@ -1120,7 +1169,7 @@ function checkAccess() {
     <div class="es">
       <div class="es-icon">⚽</div>
       <div class="es-title">Selecciona un partido</div>
-      <div class="es-sub">Elige liga y equipos arriba — el análisis Pythagorean + Poisson cargará automáticamente</div>
+      <div class="es-sub">Elige liga y equipos arriba — el análisis Poisson cargará automáticamente</div>
     </div>
   </div>
   <div id="res" style="display:none">
@@ -1154,6 +1203,7 @@ function checkAccess() {
             <div class="rec-markets" id="recMarkets"></div>
             <div class="rec-ev-block" id="recEV"></div>
           </div>
+          <div class="ana-ctx" id="recCtx"></div>
         </div>
         <div class="ick-ring" id="ickRing">
           <div class="ick-ring-value"><span id="rICK">—</span></div>
@@ -1344,7 +1394,7 @@ function checkAccess() {
 </div>
 
 <div style="margin-top:28px;padding:14px 18px;border-top:1px solid var(--border);font-size:10px;color:var(--fg3);line-height:1.6;text-align:center">
-  ⚠️ ÍNDIGO v4.0 es un modelo estadístico (Pythagorean + Log5 + Poisson Bivariado) calibrado con backtest sobre 4,012 partidos de las 5 grandes ligas europeas (2022-2024). El autoguardado elige el mercado de mayor probabilidad entre 1X2, Over/Under, BTTS y combinaciones. ICK 7.0-7.9 = ROI histórico +4.9%. Los datos provienen de ESPN vía proxies públicos y pueden fallar o tener huecos. Apostar implica riesgo — juega con responsabilidad.
+  ⚠️ ÍNDIGO v4.0 es un modelo estadístico (Poisson con corrección Dixon-Coles y shrinkage) validado con backtest walk-forward sobre ~6,600 partidos de las 5 grandes ligas europeas (2022-2026). El autoguardado elige el mercado de mayor probabilidad entre 1X2, Over/Under, BTTS y combinaciones. En el backtest, los pronósticos 1X2 con ICK ≥ 6 acertaron ~59% y con ICK ≥ 8 ~67%, pero el modelo no supera a las cuotas del mercado: acertar más no implica rentabilidad. Los datos provienen de ESPN vía proxies públicos y pueden fallar o tener huecos. Apostar implica riesgo — juega con responsabilidad.
 </div>
 </div><!-- /wrap -->
 
@@ -1377,7 +1427,8 @@ const ODDS_CACHE_TTL = 30 * 60 * 1000; // 30 minutos
 
 // Fetch odds for a league. Returns array of events with h2h + totals odds.
 async function fetchOddsForLeague(espnLeagueCode) {
-  if (!ODDS_API_KEY) return null;
+  // Clave antigua en gracia: la clave de Odds incrustada ya fue rotada, así que no hay cuotas hasta pasar a IND3-…
+  if (API_BASE ? !_useApi() : !ODDS_API_KEY) return null;
   const sport = ODDS_SPORT_MAP[espnLeagueCode];
   if (!sport) return null;
 
@@ -1386,8 +1437,10 @@ async function fetchOddsForLeague(espnLeagueCode) {
   if (cached && Date.now() - cached.ts < ODDS_CACHE_TTL) return cached.data;
 
   try {
-    const url = `https://api.the-odds-api.com/v4/sports/${sport}/odds/?apiKey=${ODDS_API_KEY}&regions=eu&markets=h2h,totals&oddsFormat=decimal&bookmakers=bet365,pinnacle`;
-    const resp = await fetch(url);
+    // Con servidor propio la clave de The Odds API nunca llega al navegador.
+    const resp = _useApi()
+      ? await fetch(`${API_BASE}/odds/${sport}`, { headers: { 'X-Indigo-Key': _licenseKey() } })
+      : await fetch(`https://api.the-odds-api.com/v4/sports/${sport}/odds/?apiKey=${ODDS_API_KEY}&regions=eu&markets=h2h,totals&oddsFormat=decimal&bookmakers=bet365,pinnacle`);
     if (!resp.ok) { console.warn('Odds API error:', resp.status); return null; }
     const data = await resp.json();
     _oddsCache[cacheKey] = { data, ts: Date.now() };
@@ -1427,7 +1480,11 @@ function matchOddsEvent(oddsEvents, homeName, awayName) {
 function extractOdds(oddsEvent) {
   if (!oddsEvent) return null;
   const result = { h2h: null, totals: null };
-  for (const bm of (oddsEvent.bookmakers || [])) {
+  // Pinnacle primero: es la casa con menor margen y la de cuotas más cercanas al precio real, y con cuotas
+  // el app usa su probabilidad sin margen como referencia (backtest). Las demás casas solo cubren si Pinnacle
+  // no tiene ese mercado para el partido. (sort es estable: el resto conserva el orden de la API.)
+  const _bms = [...(oddsEvent.bookmakers || [])].sort((a, b) => (b.key === 'pinnacle') - (a.key === 'pinnacle'));
+  for (const bm of _bms) {
     for (const mkt of (bm.markets || [])) {
       if (mkt.key === 'h2h' && !result.h2h) {
         const outcomes = mkt.outcomes || [];
@@ -1440,8 +1497,9 @@ function extractOdds(oddsEvent) {
       }
       if (mkt.key === 'totals' && !result.totals) {
         const outcomes = mkt.outcomes || [];
-        const over = outcomes.find(o => o.name === 'Over');
-        const under = outcomes.find(o => o.name === 'Under');
+        // Over y Under de la MISMA línea (una casa puede listar varias líneas de totales).
+        const over = outcomes.find(o => o.name === 'Over' && outcomes.some(u => u.name === 'Under' && u.point === o.point));
+        const under = over && outcomes.find(o => o.name === 'Under' && o.point === over.point);
         if (over && under) {
           result.totals = { line: over.point, over: over.price, under: under.price, book: bm.key };
         }
@@ -1496,28 +1554,16 @@ function getOddsForPick(pickLabel, market, realOdds, m) {
   return null;
 }
 
-// Format EV results as HTML for card display
-function formatEVBadges(evResults, ick = 0, marketDiverges = false) {
-  if (!evResults || !evResults.length) return '';
-  const best = evResults[0];
-  if (best.ev <= -0.05) return `<span class="ev-badge ev-neg">Sin valor · ${best.book}</span>`;
-  // No presentar edges extremos o incompatibles con ICK/divergencia como una apuesta.
-  const safe = !marketDiverges && ick >= 6 && best.ev >= 0.02 && best.ev <= 0.30;
-  if (!safe && best.ev > 0.01) {
-    const why = marketDiverges ? 'mercado diverge' : ick < 6 ? 'ICK bajo' : 'EV atípico';
-    return `<span class="ev-badge ev-neu">EV por verificar · ${why}</span>`;
-  }
-  const parts = evResults.filter(e => e.ev > 0.02 && e.ev <= 0.30).slice(0, 2).map(e => {
-    const cls = e.ev > 0.05 ? 'ev-pos' : 'ev-neu';
-    return `<span class="ev-badge ${cls}">VALOR +${(e.ev*100).toFixed(1)}% · ${e.market} @${e.odds.toFixed(2)}</span>`;
-  });
-  return parts.join(' ');
-}
-
 const LC = {
   // HLF = Home Lambda Factor: calibrado por backtest sobre 2022-24, recalibrado con 2024-26.
   // Validado OOS. Recalibrar cada temporada con datos actualizados.
-  // ── Recalibración 2026-11-22 ─────────────────────────────────────────────────────────────
+  // ── Corrección HLF 2026-12-11 (esp/eng/ita/ger/fra) ─────────────────────────────────────
+//   HLF medido como sqrt(goles local / goles visitante) en 7,600 partidos 2022-26 (football-data.co.uk):
+//   Premier 0.96→1.10, La Liga 1.24→1.15, Serie A 1.02→1.08, Bundesliga 0.94→1.12, Ligue 1 1.28→1.09.
+//   Los valores <1 restaban ventaja al local aunque en las 5 ligas el local marca más. Backtest
+//   walk-forward con HLF estimado de partidos previos: Skill 1X2 Premier 6.1→8.5, Bundesliga 4.8→7.4,
+//   Ligue 1 6.0→6.7. MLS, Liga MX, Arabia y UEFA NO se tocaron (sin datos para medirlos).
+// ── Recalibración 2026-11-22 ─────────────────────────────────────────────────────────────
   // Fuente: Wikipedia (temporadas 2025-26 / 2026 completas o en curso al 22-nov-2026).
   // LG_G = promedio real de goles por partido. H/A = % victorias entre resultados decisivos.
   // Cambios vs modelo anterior: MLS +0.40, UCL +0.59 (nuevo fmt 36eq), Bundesliga +0.14,
@@ -1525,11 +1571,11 @@ const LC = {
   //   La Liga, Europa League y Liga MX sin variación significativa.
   'mex.1':          {name:'Liga MX · Apertura 2026',         LG_G:2.55,H:0.64,A:0.36,c:0.82,e:1.80,HLF:1.16}, // Sin datos 26, se mantiene
   'usa.1':          {name:'MLS 2026',                        LG_G:3.25,H:0.55,A:0.45,c:0.88,e:1.82,HLF:1.08}, // 3.25 real (1658G/510P)
-  'esp.1':          {name:'La Liga 2025-26',                 LG_G:2.69,H:0.62,A:0.38,c:1.00,e:1.85,HLF:1.24}, // 2.69 exacto (1024G/380P)
-  'eng.1':          {name:'Premier League 2025-26',          LG_G:2.75,H:0.58,A:0.42,c:1.00,e:1.85,HLF:0.96}, // 2.75 real (1045G/380P)
-  'ger.1':          {name:'Bundesliga 2025-26',              LG_G:3.24,H:0.59,A:0.41,c:1.00,e:1.88,HLF:0.94}, // 3.24 real (990G/306P)
-  'ita.1':          {name:'Serie A 2025-26',                 LG_G:2.43,H:0.53,A:0.47,c:1.00,e:1.83,HLF:1.02}, // 2.43 real (922G/380P); H 0.60→0.53 (148H-99D-133A)
-  'fra.1':          {name:'Ligue 1 2025-26',                 LG_G:2.82,H:0.61,A:0.39,c:1.00,e:1.83,HLF:1.28}, // 2.82 real (863G/306P)
+  'esp.1':          {name:'La Liga 2025-26',                 LG_G:2.69,H:0.62,A:0.38,c:1.00,e:1.85,HLF:1.15}, // 2.69 exacto (1024G/380P)
+  'eng.1':          {name:'Premier League 2025-26',          LG_G:2.75,H:0.58,A:0.42,c:1.00,e:1.85,HLF:1.10}, // 2.75 real (1045G/380P)
+  'ger.1':          {name:'Bundesliga 2025-26',              LG_G:3.24,H:0.59,A:0.41,c:1.00,e:1.88,HLF:1.12}, // 3.24 real (990G/306P)
+  'ita.1':          {name:'Serie A 2025-26',                 LG_G:2.43,H:0.53,A:0.47,c:1.00,e:1.83,HLF:1.08}, // 2.43 real (922G/380P); H 0.60→0.53 (148H-99D-133A)
+  'fra.1':          {name:'Ligue 1 2025-26',                 LG_G:2.82,H:0.61,A:0.39,c:1.00,e:1.83,HLF:1.09}, // 2.82 real (863G/306P)
   'ksa.1':          {name:'Saudi Pro League 2026-27',        LG_G:2.91,H:0.60,A:0.40,c:0.90,e:1.82,HLF:1.12}, // 2.91 parcial al 24-oct-26 (273G/94P)
   'uefa.champions': {name:'UEFA Champions League 2025-26',   LG_G:3.47,H:0.54,A:0.46,c:0.95,e:1.80,HLF:1.05}, // 3.47 real (655G/189P; nuevo fmt 36 equipos)
   'uefa.europa':    {name:'UEFA Europa League 2025-26',      LG_G:2.71,H:0.55,A:0.45,c:0.97,e:1.82,HLF:1.05}, // 2.71 real (512G/189P)
@@ -1557,7 +1603,8 @@ function jsonpFetch(url) {
   });
 }
 
-// Proxy cascade — Klement Worker first, then fallbacks
+// Proxy cascade — SOLO vía heredada (claves INDIGO-… durante el periodo de gracia; con clave IND3 se usa el Worker propio).
+// klement-proxy ahora solo acepta URLs de ESPN. Se elimina junto con el resto de la vía heredada tras LEGACY_LICENSE_UNTIL.
 const PROXIES = [
   [u => `https://klement-proxy.aa-events23.workers.dev/?url=${encodeURIComponent(u)}`, null],
   [u => `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(u)}`, null],
@@ -1576,6 +1623,22 @@ function isValidEspnData(d) {
 }
 
 async function espnFetch(url) {
+  // Con servidor propio: una sola vía autenticada, sin proxies públicos ni JSONP.
+  if (_useApi()) {
+    if (!url.startsWith(ESPN + '/')) throw new Error('SIN_CONEXIÓN');
+    try {
+      const resp = await Promise.race([
+        fetch(API_BASE + '/espn' + url.slice(ESPN.length), { headers: { 'X-Indigo-Key': _licenseKey() } }),
+        timeout(12000)
+      ]);
+      if (resp.status === 401) { _showGate('Licencia no válida o expirada. Ingresa una clave vigente.'); throw new Error('LICENCIA'); }
+      if (resp.status === 429) throw new Error('Límite de uso alcanzado: espera un minuto e inténtalo de nuevo');
+      if (!resp.ok) throw new Error('HTTP ' + resp.status);
+      const data = await resp.json();
+      if (isValidEspnData(data)) return data;
+    } catch (e) { if (e.message === 'LICENCIA' || e.message.startsWith('Límite')) throw e; }
+    throw new Error('SIN_CONEXIÓN');
+  }
   // 1. Try JSONP (script tag — no CORS restriction at all)
   try {
     const d = await jsonpFetch(url);
@@ -1599,12 +1662,17 @@ async function espnFetch(url) {
 
 function showCorsHelp() {
   const h = document.getElementById('cors-help');
+  if (h && _useApi()) {
+    h.innerHTML = '<div style="display:flex;align-items:center;gap:10px"><span style="font-size:28px">⚠️</span><div><div style="font-weight:700;font-size:16px">No se pudo conectar con el servidor de ÍNDIGO</div><div style="font-size:12px;color:var(--fg3);margin-top:4px">Revisa tu conexión a internet y vuelve a intentarlo en unos segundos. Si el problema continúa, el servicio puede estar en mantenimiento o tu licencia haber expirado.</div></div></div>';
+  }
   if (h) h.style.display = 'flex';
 }
 
 // ─── STATE ────────────────────────────────────────────────────
 let teamsCache = {}, formaCache = {};
-let formaW = 10;
+// Ventana de forma por defecto: 20 partidos (backtest walk-forward 2022-26: Skill 1X2 ≈ +7.6/+7.7 pts
+// con 20 partidos vs. +5.9/+6.3 con 10 y +4.6/+2.2 con 5; 30-40 partidos rinden apenas más).
+let formaW = 20;
 let tdata = { H: null, A: null };
 
 // ─── TEAMS ────────────────────────────────────────────────────
@@ -1718,6 +1786,9 @@ async function loadForma(side) {
       // Try UTC date AND UTC-1 day to handle timezone offset
       const uniqueDates = new Set();
       for (const g of partial) {
+        // El schedule de ESPN ya trae el marcador (score.value). Solo se pide el scoreboard de las fechas de partidos
+        // que no lo traen: antes se pedían ~40 fechas por equipo (≈800 peticiones por jornada) aunque no hicieran falta.
+        if (g.hasScore) continue;
         const t = g.ev.date||'';
         const ds = t.slice(0,10).replace(/-/g,'');
         if (ds) uniqueDates.add(ds);
@@ -1795,7 +1866,7 @@ async function loadForma(side) {
       const n_r = recent.length;
       const sg = recent.filter(g => g.hasScore || g.gf > 0 || g.ga > 0);
       const ng = sg.length;
-      const weights = sg.map((_, i) => Math.pow(0.85, ng - 1 - i));
+      const weights = sg.map((_, i) => Math.pow(FORMA_DECAY, ng - 1 - i));
       const totalW = weights.reduce((s, w) => s + w, 0) || 1;
       // ── SOT-proxy xG (calibrado: SOT × 0.32 > goles crudos en backtest) ──
       // Cuando el boxscore incluye tiros a puerta (sot_gf/sot_ga), se prefieren
@@ -1863,8 +1934,8 @@ function onTeam(side) { loadForma(side); }
 
 function setW(n) {
   formaW = n;
-  document.getElementById('w5').classList.toggle('active', n===5);
   document.getElementById('w10').classList.toggle('active', n===10);
+  document.getElementById('w20').classList.toggle('active', n===20);
   formaCache = {};
   const code = document.getElementById('liga').value;
   if (code) {
@@ -1889,8 +1960,6 @@ function setStatus(ctx, msg) {
 // ─── MODEL ────────────────────────────────────────────────────
 function logF(n){let s=0;for(let i=2;i<=n;i++)s+=Math.log(i);return s}
 function ppois(k,l){return Math.exp(-l+k*Math.log(l)-logF(k))}
-function pyth(xGF,xGC,e,c){const r=Math.pow(xGF,e)/(Math.pow(xGF,e)+Math.pow(xGC,e));return .5+(r-.5)*c}
-function log5(pA,pB){const n=pA-pA*pB,d=pA+pB-2*pA*pB;return Math.abs(d)<1e-9?.5:n/d}
 function vig(a,b,c){const s=1/a+1/b+1/c;return[1/a/s,1/b/s,1/c/s]}
 
 // ── Corrección Dixon-Coles (1997) ──
@@ -1931,21 +2000,51 @@ function buildPoissonGrid(lH, lA, maxG = 9, rho = DC_RHO) {
 // fuente de verdad: antes loadForma() (panel manual) NO regularizaba mientras que
 // loadFormaData() (tarjetas de Jornada) sí, dando λ distintos para el mismo
 // partido según dónde se calculara. Ahora ambos llaman a esta misma función.
+//
+// ── Port del modelo "simple" validado (backtest walk-forward, Premier + La Liga 2022-26) ──
+// Los componentes de venue_opp (separar local/visitante, decaimiento por días, ajuste por
+// rival) NO aportaron: la mejora vino de (1) ventana larga de 20 partidos, (2) pesos planos
+// y (3) un prior de 3 partidos a la media de liga. Con eso el Skill 1X2 pasó de +4.9/+3.6
+// (modelo anterior) a +7.6/+7.7 en 2024-26, validado fuera de muestra (parámetros elegidos
+// con 2022-24). Sigue lejos del mercado (+9.8/+11.6).
+// Decaimiento 0.85/partido → 1.0 (plano): el decaimiento empeoraba el Brier.
+const FORMA_DECAY = 1.0;
 function regularizeXG(rawXGF, rawXGC, ng, code) {
   const leagueAvg = (LC[code]?.LG_G || 2.7) / 2;
-  const regFactor = Math.min(ng / 8, 1.0);
+  // Prior de 3 partidos: ng/(ng+3). Con ng<5 se conserva el ng/8 anterior (más prudente
+  // con muestras muy pequeñas, que el backtest no cubrió: exigía ≥5 partidos).
+  const regFactor = Math.min(ng / 8, ng / (ng + 3));
   return {
     xGF: Math.max(rawXGF * regFactor + leagueAvg * (1 - regFactor), 0.3),
     xGC: Math.max(rawXGC * regFactor + leagueAvg * (1 - regFactor), 0.3),
   };
 }
 
+// ── Shrinkage de Over 2.5 y BTTS hacia la frecuencia de la liga ──
+// Backtest walk-forward (Premier + La Liga, 2022-26, 2,900 partidos, parámetros
+// elegidos con 2022-24 y validados en 2024-26): sin shrinkage, el Brier de O/U (0.26-0.28)
+// y BTTS (0.26) era PEOR que simplemente usar la frecuencia de la liga (0.245-0.25).
+// Con peso 0.6 el Brier de O/U baja 0.014-0.029 y BTTS iguala a la frecuencia base.
+// No crea ventaja sobre el mercado: solo elimina la sobreconfianza (y el falso VALOR).
+// Frecuencia base: P(Over 2.5) de dos Poisson independientes con λ = LG_G/2 (error
+// ≤0.006 vs. real). BTTS Poisson sobreestima ~3 pts → factor 0.97 (medido en 2 ligas).
+const BASE_SHRINK_OU = 0.6, BASE_SHRINK_BTTS = 0.6, BTTS_BASE_FACTOR = 0.97;
+function leagueBaseRates(code) {
+  const l = (LC[code]?.LG_G || 2.7) / 2;
+  let o = 0, b = 0;
+  for (let h = 0; h <= 12; h++) for (let a = 0; a <= 12; a++) {
+    const p = ppois(h, l) * ppois(a, l);
+    if (h + a > 2) o += p;
+    if (h > 0 && a > 0) b += p;
+  }
+  return { over: o, btts: b * BTTS_BASE_FACTOR };
+}
+
 function model(code, H, A, neutral, flags, odds) {
   const L = LC[code];
-  const pH = pyth(H.xGF,H.xGC,L.e,L.c), pA = pyth(A.xGF,A.xGC,L.e,L.c);
-  const pN = log5(pH,pA);
-  let pHome = neutral ? pN : (pN/(1-pN)*L.H/L.A)/(1+pN/(1-pN)*L.H/L.A);
-  // λ = (ataque × defensa rival) / promedio_por_equipo
+  // (Pythagorean + Log5 se eliminaron: calculaban pHome pero nunca se usaba;
+  //  las probabilidades 1X2 salen únicamente del grid Poisson.)
+  // λ =(ataque × defensa rival) / promedio_por_equipo
   // LG_G es goles totales del partido, entonces el promedio por equipo = LG_G/2
   // λ cap a 2.5: moda de Poisson(λ)=floor(λ), así λ>2.5 empieza a dar 3-0 como pick estelar
   // En fútbol real, incluso el mejor atacante rara vez promedia >2.0 xG/partido sostenido
@@ -1955,7 +2054,7 @@ function model(code, H, A, neutral, flags, odds) {
   const lA=Math.min(Math.max((A.xGF*H.xGC)/(L.LG_G/2)/HLF,0.05),2.5);
   let pW=0,pD=0,pL=0,pO=0,pB=0;
   // Grid Poisson con corrección Dixon-Coles — ver buildPoissonGrid() arriba.
-  const grid=buildPoissonGrid(lH,lA,9);
+  let grid=buildPoissonGrid(lH,lA,9);
   grid.forEach(({h,a,p})=>{
     if(h>a)pW+=p;else if(h===a)pD+=p;else pL+=p;
     if(h+a>2)pO+=p;if(h>0&&a>0)pB+=p;
@@ -1992,14 +2091,41 @@ function model(code, H, A, neutral, flags, odds) {
   // PASO 5.5 — umbral ajustado a escala real de λ (antes era 1.4 con λ a mitad)
   const abs=Math.abs(diff);let p55=false;
   if(abs>2.0){p55=true;pB*=.85;pO*=.95}
+  // Shrinkage O/U y BTTS hacia la frecuencia de la liga (ver leagueBaseRates). Va DESPUÉS
+  // del ajuste p55, igual que en el backtest. Todo lo que lee r.pO / r.pB hereda el cambio.
+  const _base = leagueBaseRates(code);
+  pO = (1 - BASE_SHRINK_OU) * pO + BASE_SHRINK_OU * _base.over;
+  pB = (1 - BASE_SHRINK_BTTS) * pB + BASE_SHRINK_BTTS * _base.btts;
   let p56=0,p56t='';
-  const ho=odds.h&&odds.d&&odds.a;
-  if(ho){const[mH,mD,mA]=vig(odds.h,odds.d,odds.a);const mx=Math.max(Math.abs(pW-mH),Math.abs(pD-mD),Math.abs(pL-mA));if(mx>.10){p56=mx>.15?2:1;p56t=`Mercado diverge ${(mx*100).toFixed(0)}% — penalización -${p56}`}}
+  const ho=!!(odds.h>1&&odds.d>1&&odds.a>1);
+  // ── Referencia de mercado (backtest walk-forward 2022-26, 5 ligas, ~6,600 partidos) ──
+  // Con cuotas disponibles se usa la probabilidad del mercado SIN margen como probabilidad principal.
+  // Brier 1X2 (menor=mejor): mercado de apertura 0.5744/0.5779 · mezcla 50/50 0.5819/0.5847 · modelo solo 0.5976/0.5992
+  // (2022-24 / 2024-26). Cada punto de peso que se le da al modelo empeora el Brier: con goles recientes como única
+  // información, el modelo no aporta nada que la cuota ya no tenga. El modelo propio se conserva en r.mkt.model
+  // como comparación. La divergencia modelo-mercado es informativa; ya no penaliza el ICK ni se presenta como valor.
+  let mkt=null;
+  if(ho){
+    const[mH,mD,mA]=vig(odds.h,odds.d,odds.a);
+    const gap=Math.max(Math.abs(pW-mH),Math.abs(pD-mD),Math.abs(pL-mA));
+    mkt={pW:mH,pD:mD,pL:mA,div:gap,ou:false,model:{pW,pD,pL,pO,pB}};
+    pW=mH;pD=mD;pL=mA;
+    let ovTarget=null;
+    if(odds.ov>1&&odds.un>1&&Math.abs((odds.line||2.5)-2.5)<1e-9){
+      ovTarget=(1/odds.ov)/((1/odds.ov)+(1/odds.un));
+      pO=ovTarget;mkt.ou=true;
+    }
+    grid=reweightGrid(grid,{pW:mH,pD:mD,pL:mA},ovTarget);
+    if(gap>.10)p56t=`El modelo propio difiere ${(gap*100).toFixed(0)} pts del mercado; se usa el mercado como referencia.`;
+  }
   const mx=Math.max(pW,pD,pL);
   // ── ICK Continuo (v2) ──
   // Calibrado por backtest: ICK basado en margen entre la probabilidad máxima y la segunda.
   // Antes era discreto (4 valores: 5.0, 5.5, 6.5, 7.5) — ahora es continuo 1-10.
-  // Backtest muestra: ICK 7.0-7.9 = ROI +4.9%, ICK 8+ = Acc 60.1%, ICK <5 = Acc 38.1%.
+  // Backtest walk-forward 2022-26 (5 ligas, 3,434 partidos de prueba 2024-26), acierto del pick 1X2 por tramo de ICK:
+  //   <4: 41% · 4-5: 39% · 5-6: 46% · 6-7: 52% · 7-8: 55% · 8-9: 61% · 9+: 74%. Umbrales 6.0 y 7.0 estables entre
+  //   entrenamiento (2022-24) y prueba (2024-26). El shrinkage de O/U (2026-12) fue lo que hizo discriminar al ICK:
+  //   antes marginOU inflaba el ICK en ~46% de los partidos (ICK ≥ 9) y el acierto 1X2 casi no variaba con él (49%→53%).
   const probs1x2 = [pW,pD,pL].sort((a,b)=>b-a);
   const margin = probs1x2[0] - probs1x2[1];
   // ── Margen Over/Under · fix calibración ICK para mercado O/U (2026-12-08) ──
@@ -2026,14 +2152,40 @@ function model(code, H, A, neutral, flags, odds) {
   const bestAll=[{n:'Local',p:pW},{n:'Empate',p:pD},{n:'Visitante',p:pL},{n:'Over 2.5',p:pO},{n:'BTTS Sí',p:pB}].reduce((a,b)=>a.p>b.p?a:b);
   // Resultado más probable del grid Poisson — incluir grid completo para filtrar por pick en la card
   const bestScore=grid.reduce((a,b)=>b.p>a.p?b:a);
-  return{pW,pD,pL,pO,pB,lH,lA,tot:lH+lA,pF,pU:1-pF,fav,p55,p56,p56t,ick,base,pd,pc,best,bestAll,bestScore,grid};
+  return{pW,pD,pL,pO,pB,lH,lA,tot:lH+lA,pF,pU:1-pF,fav,p55,p56,p56t,mkt,ick,base,pd,pc,best,bestAll,bestScore,grid};
+}
+
+// Ajusta el grid Poisson (IPF) para que 1X2 —y Over/Under 2.5 si hay cuota— coincidan con el mercado.
+// Así doble chance, combos y marcador más probable siguen siendo coherentes con las probabilidades mostradas.
+function reweightGrid(grid, tgt, pOver) {
+  const g = grid.map(c => ({ ...c }));
+  for (let it = 0; it < 8; it++) {
+    let sW = 0, sD = 0, sL = 0;
+    g.forEach(c => { if (c.h > c.a) sW += c.p; else if (c.h === c.a) sD += c.p; else sL += c.p; });
+    if (!(sW > 0 && sD > 0 && sL > 0)) return grid;
+    g.forEach(c => { c.p *= c.h > c.a ? tgt.pW / sW : c.h === c.a ? tgt.pD / sD : tgt.pL / sL; });
+    if (typeof pOver === 'number') {
+      let sO = 0, sU = 0;
+      g.forEach(c => { if (c.h + c.a > 2) sO += c.p; else sU += c.p; });
+      if (!(sO > 0 && sU > 0)) return grid;
+      g.forEach(c => { c.p *= c.h + c.a > 2 ? pOver / sO : (1 - pOver) / sU; });
+    }
+  }
+  const tot = g.reduce((a, c) => a + c.p, 0);
+  g.forEach(c => { c.p /= tot; });
+  return g;
 }
 
 // ── Mercados combinados del grid Poisson ──
 // Calcula probabilidades de todos los mercados (1X2, O/U, BTTS, doble chance,
 // y combinaciones como Home & Over 1.5) directamente de la cuadrícula de marcadores.
 // Calibrado por backtest: Over 1.5 = 78% accuracy OOS, 1X = 73%, BTTS Sí = 58%.
-function gridMarkets(grid) {
+// pBTTS (opcional): probabilidad BTTS final de model() (blend Poisson + frecuencia).
+// Si se pasa, sustituye la BTTS cruda del grid para que toda la app muestre el mismo valor.
+// pOver (opcional): P(Over 2.5) final de model() (con shrinkage); sustituye Over/Under 2.5
+// del grid para que el EV use la misma probabilidad que se muestra. Over 1.5 / 3.5 no
+// se tocan: el shrinkage solo se validó para la línea 2.5.
+function gridMarkets(grid, pBTTS, pOver) {
   const m = {
     'Home':0,'Draw':0,'Away':0,
     'Over 2.5':0,'Under 2.5':0,'Over 1.5':0,'Over 3.5':0,
@@ -2057,6 +2209,8 @@ function gridMarkets(grid) {
     if(h<a&&tot>1) m['Visitante & Over 1.5']+=p;
     if(h<a&&h>0&&a>0) m['Visitante & BTTS']+=p;
   });
+  if (typeof pBTTS === 'number') { m['BTTS Sí'] = pBTTS; m['BTTS No'] = 1 - pBTTS; }
+  if (typeof pOver === 'number') { m['Over 2.5'] = pOver; m['Under 2.5'] = 1 - pOver; }
   return m;
 }
 
@@ -2079,6 +2233,8 @@ async function calcular() {
     d:parseFloat(document.getElementById('mlD').value)||0,
     a:parseFloat(document.getElementById('mlA').value)||0,
     line:parseFloat(document.getElementById('tLine').value)||2.5,
+    ov:parseFloat(document.getElementById('oOdds').value)||0,
+    un:parseFloat(document.getElementById('uOdds').value)||0,
   };
 
   // ── Streaming loading sequence (visual only) ──
@@ -2095,8 +2251,7 @@ async function calcular() {
   }
   const _steps = [
     {icon:'⚙', text:'Sincronizando datos ESPN…', delay:320},
-    {icon:'📐', text:'Pythagorean Win%…', delay:280},
-    {icon:'🔗', text:'Log5 ajuste de forma…', delay:260},
+    {icon:'📐', text:'Forma reciente ponderada…', delay:280},
     {icon:'🎯', text:'Poisson Bivariado…', delay:300},
     {icon:'🧮', text:'Índice de Confianza ICK…', delay:240},
     {icon:'✅', text:'Análisis completo', delay:180},
@@ -2124,7 +2279,7 @@ async function calcular() {
   const L=LC[code];
   _lastResult={r,H,A,L};
   // Compute EV from manually entered odds for the Analysis tab
-  const _modelProbs = gridMarkets(r.grid);
+  const _modelProbs = gridMarkets(r.grid, r.pB, r.pO);
   const _manualRealOdds = (odds.h && odds.d && odds.a) ? {
     h2h: { home: odds.h, draw: odds.d, away: odds.a, book: 'manual' },
     totals: (parseFloat(document.getElementById('oOdds').value) && parseFloat(document.getElementById('uOdds').value)) ? {
@@ -3587,12 +3742,12 @@ async function enrichMatchCard(idx, m, code, ds, espnOdds, oddsEvents) {
     }
     // Pass real odds to model if available (for p56 market-divergence)
     const modelOdds = realOdds?.h2h
-      ? { h: realOdds.h2h.home, d: realOdds.h2h.draw, a: realOdds.h2h.away, line: realOdds.totals?.line || 2.5 }
+      ? { h: realOdds.h2h.home, d: realOdds.h2h.draw, a: realOdds.h2h.away, line: realOdds.totals?.line || 2.5, ov: realOdds.totals?.over || 0, un: realOdds.totals?.under || 0 }
       : { h: 0, d: 0, a: 0, line: 2.5 };
 
     const r = model(code, fH, fA, false, [], modelOdds);
     // Calcular EV antes de crear la recomendación: buildRec() lo usa para elegir el pick.
-    const modelProbs = gridMarkets(r.grid);
+    const modelProbs = gridMarkets(r.grid, r.pB, r.pO);
     const evResults = realOdds ? calculateEV(modelProbs, realOdds) : [];
     const rec = buildRec(r, fH, fA, evResults);
     // Guardar lambdas del último partido cargado (para DC_RHO backtest panel)
@@ -3736,7 +3891,7 @@ async function enrichMatchCard(idx, m, code, ds, espnOdds, oddsEvents) {
     } catch(e) {}
 
     // Collect picks for dynamic ranking (all dates).
-    // Prioriza señales VALOR válidas; conserva el pronóstico como fallback informativo.
+    // Ranking por confianza (ICK). Ya no hay señales VALOR: con cuotas se usa la probabilidad del mercado.
     const _rankPick = rec.valuePick ? `VALOR · ${rec.valuePick.market}` : rec.primary;
     const _rankProb = rec.valuePick ? rec.valuePick.prob : rec.primaryProb;
     const _rankEV = rec.valuePick ? rec.valuePick.ev : 0;
@@ -3773,10 +3928,15 @@ async function enrichMatchCard(idx, m, code, ds, espnOdds, oddsEvents) {
     el.style.borderTop = `3px solid ${ickColorRaw}`;
     const mixedWarn = (fH.count<5||fA.count<5) ? `<span style="color:var(--yellow);font-size:8px;font-family:var(--mono)" title="Datos insuficientes en UEFA; se usó forma de liga local">⚠ mixta</span>` : '';
     // ── EV vs real odds ──
-    const evHtml = evResults.length
-      ? formatEVBadges(evResults, r.ick, !!r.p56)
-      : fairLine(rec.primaryProb);
-    const valorHtml = r.ick >= 7.5 ? '<span class="valor-badge">⚡ VALOR</span>' : '';
+    let evHtml = fairLine(rec.primaryProb);
+    if (r.mkt) {
+      const _k = r.best.n === 'Local' ? 'pW' : r.best.n === 'Empate' ? 'pD' : 'pL';
+      evHtml = `<span class="ev-badge ev-neu" title="Con cuotas se usa la probabilidad del mercado (sin margen). El modelo propio es solo una comparación: en el backtest no superó al mercado.">Mercado ${(r.mkt[_k]*100).toFixed(0)}% · Modelo propio ${(r.mkt.model[_k]*100).toFixed(0)}%</span>`;
+    }
+    // Insignia de ALTA CONFIANZA (ICK ≥ 7.5), no de valor de apuesta: mide qué tan claro es el pronóstico 1X2
+    // (backtest 2024-26: ~65% de acierto con 28% de cobertura), no si la cuota paga de más. El VALOR real
+    // (EV vs cuota) se etiqueta aparte, en la recomendación.
+    const valorHtml = r.ick >= 7.5 ? '<span class="valor-badge" title="ICK ≥ 7.5: pronóstico 1X2 claro. No implica valor de apuesta.">⚡ ALTA CONFIANZA</span>' : '';
     // Filtrar grid según tipo de pick para mostrar un marcador compatible.
     // Antes buscaba "local"/"visitante" en el texto; los picks reales contienen
     // nombres de equipo ("Real Sociedad gana"), así que caía en el modal global.
@@ -3796,12 +3956,12 @@ async function enrichMatchCard(idx, m, code, ds, espnOdds, oddsEvents) {
     const bsColor = bs.h > bs.a ? 'var(--green)' : bs.h < bs.a ? 'var(--red)' : 'var(--yellow)';
     // Separar tags por tipo para mostrarlos en zonas distintas
     const tagsValor = rec.tags.filter(t => t.label.startsWith('VALOR:') || t.label.startsWith('EV no'));
-    const tagsSenal = rec.tags.filter(t => !t.label.startsWith('VALOR:') && !t.label.startsWith('EV no') && t.cls !== 'bad');
+    const tagsSenal = rec.tags.filter(t => !t.analysisOnly && !t.label.startsWith('VALOR:') && !t.label.startsWith('EV no') && t.cls !== 'bad'); // analysisOnly: solo en la pestaña Análisis
     const tagsBad   = rec.tags.filter(t => t.cls === 'bad');
-    const senalHtml = tagsSenal.map(t=>`<span class="mc-mkt ${t.cls}">${t.label}</span>`).join('');
+    const senalHtml = tagsSenal.map(t=>`<span class="mc-mkt ${t.cls}"${t.title ? ` title="${t.title}"` : ''}>${t.label}</span>`).join('');
     const badHtml   = tagsBad.map(t=>`<span class="mc-mkt ${t.cls}">${t.label}</span>`).join('');
     // Zona VALOR: EV vs cuotas de casa (pregunta distinta al pronóstico del modelo)
-    const valorZoneHtml = evResults.length ? `
+    const valorZoneHtml = r.mkt ? `
       <div class="mc-zona mc-zona-valor">
         <span class="mc-zona-lbl">vs mercado</span>
         <div class="mc-ev">${evHtml}</div>
@@ -3837,6 +3997,7 @@ async function enrichMatchCard(idx, m, code, ds, espnOdds, oddsEvents) {
           <span class="mc-score-val" style="color:${bsColor}">${bs.h}–${bs.a}</span>
           <span class="mc-score-pct">${bsPct}%</span>
         </div>
+        ${contextCardHtml(m.homeName, fH.games, m.awayName, fA.games)}
         ${senalHtml || badHtml ? `
         <div class="mc-zona mc-zona-senales">
           <span class="mc-zona-lbl">señales</span>
@@ -3886,7 +4047,7 @@ async function enrichMatchCard(idx, m, code, ds, espnOdds, oddsEvents) {
 }
 
 // ── Umbrales ICK configurables ──
-// Defaults: valores calibrados con backtest (5 grandes ligas 2022-2024)
+// Defaults: validados con backtest walk-forward 2022-26 (ver comentario del ICK en model()); sin cambios tras el shrinkage.
 const ICK_THR_DEFAULTS = { base: 6.0, btts: 7.0, uel: 7.0 };
 function getIckThresholds() {
   try {
@@ -4063,7 +4224,7 @@ function renderRankingSection() {
   const srcPicks = _activeRankingDS
     ? (_picksByDate[_activeRankingDS] || [])
     : Object.values(_picksByDate).flat();
-  // Las oportunidades VALOR tienen prioridad; después se ordena por EV y luego por ICK.
+  // Se ordena por ICK (sin señales VALOR; ver buildRec).
   const allPicks = srcPicks.slice().sort((a,b) =>
     (Number(!!b.isValue) - Number(!!a.isValue)) || ((b.ev || 0) - (a.ev || 0)) || (b.ick - a.ick)
   );
@@ -4204,9 +4365,9 @@ async function findDomesticLeague(teamId) {
 }
 
 async function loadFormaData(code, teamId, name) {
-  // Ventana adaptativa: toma hasta 15 partidos (antes era formaW fijo).
+  // Ventana adaptativa: toma hasta 20 partidos (ADAPTIVE_MAX).
   // Con pocos partidos disponibles la regularización suaviza hacia media de liga.
-  const ADAPTIVE_MAX = 15;
+  const ADAPTIVE_MAX = 20;
   const key = `${code}_${teamId}_${ADAPTIVE_MAX}`;
   if (formaCache[key]) return { ...formaCache[key], name, id: teamId };
 
@@ -4290,7 +4451,7 @@ async function loadFormaData(code, teamId, name) {
   // xGF/xGC: solo partidos con marcador confirmado
   const sg=recent.filter(g=>g.hasScore||g.gf>0||g.ga>0);
   const ng=sg.length;
-  const weights=sg.map((_,i)=>Math.pow(0.85,ng-1-i));
+  const weights=sg.map((_,i)=>Math.pow(FORMA_DECAY,ng-1-i));
   const totalW=weights.reduce((s,w)=>s+w,0)||1;
   const SOT_CONV=0.32;
   const rawXGF=ng?sg.reduce((s,g,i)=>s+(g.sot_gf!=null?g.sot_gf*SOT_CONV:g.gf)*weights[i],0)/totalW:0;
@@ -4325,8 +4486,9 @@ function buildRec(r, H, A, evResults) {
   // Un EV es accionable únicamente si el partido tiene confianza suficiente,
   // no existe divergencia fuerte con mercado y el edge no es anormalmente alto.
   // EV >30% suele indicar cuota desactualizada, matching incorrecto o descalibración.
-  const valuePick = topEV && topEV.ev >= 0.02 && topEV.ev <= 0.30 && r.ick >= 6 && !r.p56
-    ? topEV : null;
+  // Sin señal de VALOR: con cuotas, la probabilidad ya ES la del mercado (EV ≈ -margen de la casa) y el backtest
+  // no encontró ventaja del modelo sobre las cuotas, así que ninguna diferencia modelo-mercado se vende como oportunidad.
+  const valuePick = null;
   const primaryEV = valuePick ? valuePick.ev : null;
 
   // ── Razonamiento coherente con el pick ──
@@ -4356,15 +4518,13 @@ function buildRec(r, H, A, evResults) {
 
   // ── Tags de mercados secundarios y combinados ──
   // Usa gridMarkets() para calcular probabilidades de combos directamente del grid.
-  const gm = gridMarkets(r.grid);
+  const gm = gridMarkets(r.grid, r.pB, r.pO);
   const tags = [];
 
-  // Señal de valor separada del pronóstico; nunca sustituye el encabezado 1X2.
-  if (valuePick) {
-    tags.push({label:`VALOR: ${valuePick.market} +${(valuePick.ev*100).toFixed(1)}% @${valuePick.odds.toFixed(2)}`, cls:'good'});
-  } else if (topEV && topEV.ev > 0.01 && (r.ick < 6 || r.p56 || topEV.ev > 0.30)) {
-    const why = r.p56 ? 'mercado diverge' : r.ick < 6 ? 'ICK bajo' : 'EV atípico';
-    tags.push({label:`EV no accionable · ${why}`, cls:'warn'});
+  // Aviso informativo (no es una señal de apuesta): el modelo propio se aleja del mercado.
+  if (r.mkt && r.mkt.div >= 0.08) {
+    tags.push({label:`Modelo y mercado no coinciden (hasta ${(r.mkt.div*100).toFixed(0)} pts en algún resultado)`, cls:'warn', analysisOnly:true,
+      title:'Las probabilidades mostradas son las del mercado. Tu modelo propio, basado solo en goles recientes, ve el partido distinto: la diferencia es la mayor entre local, empate y visitante. No es una oportunidad: en el backtest, cuando discrepan, el mercado suele acertar más.'});
   }
 
   // ── Orden de señales: 1. Doble chance · 2. Over 1.5 · 3. Over/Under · 4. BTTS · 5. Combinaciones ──
@@ -4406,22 +4566,68 @@ function buildRec(r, H, A, evResults) {
   return { primary, primaryProb, meta, tags, valuePick, topEV };
 }
 
+/*CTX-START*/
+// ── Contexto del partido (texto armado por código a partir de datos reales; sin IA) ──
+// Reglas: solo hechos verificables de los últimos partidos, nunca causas ni recomendaciones.
+function ctxEsc(t) { return String(t).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+function teamContext(games) {
+  const g = (games || []).filter(x => x && x.res);          // cronológico: el último es el más reciente
+  if (g.length < 5) return [];
+  const run = fn => { let n = 0; for (let i = g.length - 1; i >= 0 && fn(g[i]); i--) n++; return n; };
+  const out = [];
+  const unbeaten = run(x => x.res !== 'L'), wins = run(x => x.res === 'W');
+  const winless = run(x => x.res !== 'W'), losses = run(x => x.res === 'L');
+  if (wins >= 3 && wins === unbeaten) out.push({ sc: 20 + wins, short: 'gana sus últimos ' + wins, long: 'ha ganado sus últimos ' + wins + ' partidos' });
+  else if (unbeaten >= 4) out.push({ sc: 20 + unbeaten, short: unbeaten + ' sin perder', long: 'suma ' + unbeaten + ' partidos sin perder' });
+  if (losses >= 3 && losses === winless) out.push({ sc: 20 + losses, short: 'pierde sus últimos ' + losses, long: 'ha perdido sus últimos ' + losses + ' partidos' });
+  else if (winless >= 4) out.push({ sc: 20 + winless, short: winless + ' sin ganar', long: 'no gana en sus últimos ' + winless + ' partidos' });
+  // Estadísticas de goles: solo con partidos de marcador conocido
+  const sg = g.filter(x => x.hasScore || x.gf > 0 || x.ga > 0).slice(-10);
+  if (sg.length >= 6) {
+    const n = sg.length, gf = sg.reduce((a, x) => a + x.gf, 0) / n, ga = sg.reduce((a, x) => a + x.ga, 0) / n;
+    const cs = sg.filter(x => x.ga === 0).length, noScore = sg.filter(x => x.gf === 0).length;
+    if (gf >= 2.0) out.push({ sc: 10 + gf, short: 'marca ' + gf.toFixed(1) + ' por partido', long: 'promedia ' + gf.toFixed(1) + ' goles a favor en sus últimos ' + n });
+    else if (gf <= 0.8) out.push({ sc: 10 + (2 - gf), short: 'solo marca ' + gf.toFixed(1) + ' por partido', long: 'solo promedia ' + gf.toFixed(1) + ' goles a favor en sus últimos ' + n });
+    if (ga <= 0.7) out.push({ sc: 10 + (2 - ga), short: 'recibe ' + ga.toFixed(1) + ' por partido', long: 'solo recibe ' + ga.toFixed(1) + ' goles por partido en sus últimos ' + n });
+    else if (ga >= 2.0) out.push({ sc: 10 + ga, short: 'recibe ' + ga.toFixed(1) + ' por partido', long: 'recibe ' + ga.toFixed(1) + ' goles por partido en sus últimos ' + n });
+    if (cs >= 4) out.push({ sc: 8 + cs, short: 'portería a cero en ' + cs + ' de ' + n, long: 'dejó la portería a cero en ' + cs + ' de sus últimos ' + n });
+    if (noScore >= 3) out.push({ sc: 7 + noScore, short: 'sin marcar en ' + noScore + ' de ' + n, long: 'no marcó en ' + noScore + ' de sus últimos ' + n });
+    const scoredRun = run(x => (x.hasScore || x.gf > 0 || x.ga > 0) && x.gf > 0);
+    if (scoredRun >= 6) out.push({ sc: 6 + scoredRun / 2, short: 'anota en sus últimos ' + scoredRun, long: 'ha marcado en sus últimos ' + scoredRun + ' partidos' });
+  }
+  return out.sort((a, b) => b.sc - a.sc);
+}
+function contextCardHtml(hName, hGames, aName, aGames) {
+  const row = (name, games) => { const f = teamContext(games)[0]; return f ? '<div><b>' + ctxEsc(name) + '</b> · ' + f.short + '</div>' : ''; };
+  const h = row(hName, hGames) + row(aName, aGames);
+  return h ? '<div class="mc-ctx" title="Datos de sus últimos partidos. Es contexto, no una predicción.">' + h + '</div>' : '';
+}
+function contextAnaHtml(hName, hGames, aName, aGames) {
+  const block = (name, games) => {
+    const f = teamContext(games).slice(0, 3);
+    return f.length ? '<div class="ana-ctx-team"><b>' + ctxEsc(name) + '</b> ' + f.map(x => x.long).join('; ') + '.</div>' : '';
+  };
+  const h = block(hName, hGames) + block(aName, aGames);
+  return h ? '<div class="ana-ctx-lbl">Contexto reciente</div>' + h + '<div class="ana-ctx-note">Datos de los últimos partidos de cada equipo; describen el pasado reciente, no garantizan el resultado.</div>' : '';
+}
+/*CTX-END*/
+
 function renderRec(r, H, A, evResults) {
   const rec = buildRec(r, H, A, evResults);
   document.getElementById('recPick').textContent = rec.primary;
   document.getElementById('recMeta').textContent = rec.meta;
   document.getElementById('recMarkets').innerHTML = rec.tags.map(t =>
-    `<span class="rec-mkt ${t.cls==='good'?'secondary':t.cls==='warn'?'neutral':'avoid'}">${t.label}</span>`
+    `<span class="rec-mkt ${t.cls==='good'?'secondary':t.cls==='warn'?'neutral':'avoid'}"${t.title ? ` title="${t.title}"` : ''}>${t.label}</span>`
   ).join('');
+  const ctxEl = document.getElementById('recCtx');
+  if (ctxEl) ctxEl.innerHTML = contextAnaHtml(H.name, H.games, A.name, A.games);
   // Cuota justa / EV en tab análisis
   const evEl = document.getElementById('recEV');
   if (evEl) {
     const fair = rec.primaryProb > 0 ? (1/rec.primaryProb).toFixed(2) : '—';
-    const bestEV = evResults && evResults.length > 0 ? evResults[0] : null;
-    if (bestEV && bestEV.ev > 0.01) {
-      evEl.innerHTML = `<span class="ev-fair-ana">EV <strong style="color:var(--green)">+${(bestEV.ev*100).toFixed(1)}%</strong> · ${bestEV.market} @${bestEV.odds?.toFixed(2) || '—'}</span><span class="ev-fair-hint">Cuota justa: ${fair}</span>`;
-    } else if (bestEV && bestEV.ev <= 0) {
-      evEl.innerHTML = `<span class="ev-fair-ana">Sin valor vs cuota actual · Cuota justa: <strong>${fair}</strong></span><span class="ev-fair-hint">Busca cuota &gt; ${fair} para tener edge real</span>`;
+    if (r.mkt) {
+      const _k = r.best.n === 'Local' ? 'pW' : r.best.n === 'Empate' ? 'pD' : 'pL';
+      evEl.innerHTML = `<span class="ev-fair-ana">Mercado (sin margen): <strong>${(r.mkt[_k]*100).toFixed(1)}%</strong> · Modelo propio: ${(r.mkt.model[_k]*100).toFixed(1)}%</span><span class="ev-fair-hint">Con cuotas se usa el mercado como referencia: en el backtest el modelo no aportó ventaja sobre él. Cuota justa: ${fair}</span>`;
     } else {
       evEl.innerHTML = `<span class="ev-fair-ana">Cuota justa: <strong>${fair}</strong></span><span class="ev-fair-hint">Ingresa momios para calcular EV real</span>`;
     }
